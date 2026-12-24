@@ -57,11 +57,11 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
   it('migrates repository and deployment defaults to NEXOONE-ASIA and V4.0.0', () => {
     expect(VERCEL_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
     expect(CLIENT_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
-    expect(CLIENT_ENV.version).toBe('V4.0.0');
+    expect(CLIENT_ENV.version).toBe('V4.0.1');
 
     const pub = getPublicRuntimeConfig();
     expect(pub.appName).toBe('NEXO ONE ASIA');
-    expect(pub.version).toBe('V4.0.0');
+    expect(pub.version).toBe('V4.0.1');
     expect(pub.businessMode).toBe('precommercial');
     expect(pub.allowSeoIndexing).toBe(false);
 
@@ -169,7 +169,15 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
     expect(summary.repositoryUrl).toBe('https://github.com/taminhnghia/NEXOONE-ASIA');
     expect(summary.vercelUrl).toBe('https://nexoone-asia.vercel.app');
     expect(summary.counts.commercialBlockers).toBeGreaterThan(0);
-    expect(summary.gates.map((g) => g.gate)).toEqual(['G16', 'G17', 'G18']);
+    expect(summary.gates.map((g) => g.gate)).toEqual([
+      'G16',
+      'G17',
+      'G18',
+      'EMAIL',
+      'LEGAL_TAX',
+      'SECURITY',
+      'OWNER',
+    ]);
   });
 
   it('enforces authentication (401) on admin-only /api/ops actions while keeping email_templates public metadata safe', async () => {
@@ -208,7 +216,7 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
       version: string;
       devDependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe('4.0.0');
+    expect(pkg.version).toBe('4.0.1');
     expect(pkg.devDependencies.esbuild).toMatch(/^\^0\.2[78]\./);
   });
 });

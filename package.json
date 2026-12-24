@@ -1,8 +1,11 @@
 {
   "name": "nexo-one-asia",
   "private": true,
-  "version": "4.0.0",
+  "version": "4.0.1",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",

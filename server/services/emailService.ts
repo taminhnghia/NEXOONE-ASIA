@@ -20,7 +20,8 @@ export type EmailDeliveryStatus =
   | 'QUEUED'
   | 'SENT'
   | 'FAILED'
-  | 'SKIPPED_PREFERENCE';
+  | 'SKIPPED_PREFERENCE'
+  | 'SKIPPED_DUPLICATE';
 
 export interface EmailTemplateDefinition {
   key: EmailTemplateKey;
@@ -72,17 +73,23 @@ export interface EmailDispatchResult {
   maxAttempts: number;
   reason: string;
   logId: string;
+  duplicate?: boolean;
 }
 
 const MAX_LOG_ENTRIES = 200;
 const MAX_RETRY_ATTEMPTS = 3;
+const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
 
 const globalLogStore = globalThis as typeof globalThis & {
   __nexoEmailLogs?: EmailDeliveryLogEntry[];
+  __nexoEmailIdempotency?: Map<string, number>;
 };
 
 const deliveryLogs: EmailDeliveryLogEntry[] = globalLogStore.__nexoEmailLogs ?? [];
 globalLogStore.__nexoEmailLogs = deliveryLogs;
+const emailIdempotencyMap: Map<string, number> =
+  globalLogStore.__nexoEmailIdempotency ?? new Map<string, number>();
+globalLogStore.__nexoEmailIdempotency = emailIdempotencyMap;
 
 export const EMAIL_TEMPLATE_REGISTRY: ReadonlyArray<EmailTemplateDefinition> = [
   {
@@ -394,6 +401,112 @@ export function listEmailDeliveryLogs(limit = 50): EmailDeliveryLogEntry[] {
 
 export function clearEmailDeliveryLogsForTest(): void {
   deliveryLogs.length = 0;
+  emailIdempotencyMap.clear();
+}
+
+function checkAndRememberIdempotencyKey(key: string | undefined): boolean {
+  if (!key) return false;
+  const cleaned = key.trim().slice(0, 128);
+  if (!cleaned) return false;
+  const now = Date.now();
+  if (emailIdempotencyMap.size > 2000) {
+    for (const [k, exp] of emailIdempotencyMap.entries()) {
+      if (exp <= now) emailIdempotencyMap.delete(k);
+    }
+  }
+  const existingExp = emailIdempotencyMap.get(cleaned);
+  if (existingExp && existingExp > now) {
+    return true;
+  }
+  emailIdempotencyMap.set(cleaned, now + IDEMPOTENCY_TTL_MS);
+  return false;
+}
+
+/**
+ * Safe read-only Resend connectivity probe (never sends an email or exposes API key).
+ */
+export async function probeEmailProviderConnection(): Promise<{
+  ok: boolean;
+  status: 'NOT_CONFIGURED' | 'VERIFIED' | 'PARTIAL' | 'FAILED';
+  provider: EmailProviderType;
+  fromDomain: string | null;
+  domainVerified: boolean;
+  message: string;
+  checkedAt: string;
+}> {
+  const checkedAt = new Date().toISOString();
+  const cfg = getEmailProviderConfig();
+  if (!cfg.configured) {
+    return {
+      ok: false,
+      status: 'NOT_CONFIGURED',
+      provider: 'none',
+      fromDomain: cfg.fromDomain,
+      domainVerified: false,
+      message: 'Chưa cấu hình EMAIL_PROVIDER_API_KEY và EMAIL_FROM trên máy chủ.',
+      checkedAt,
+    };
+  }
+  if (cfg.provider !== 'resend') {
+    return {
+      ok: false,
+      status: 'PARTIAL',
+      provider: cfg.provider,
+      fromDomain: cfg.fromDomain,
+      domainVerified: false,
+      message: `Adapter ${cfg.provider} đã nhận biến môi trường; khuyến nghị dùng Resend để kiểm tra trạng thái domain tự động.`,
+      checkedAt,
+    };
+  }
+  try {
+    const resp = await fetch('https://api.resend.com/domains', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${process.env.EMAIL_PROVIDER_API_KEY!.trim()}`,
+      },
+    });
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: 'FAILED',
+        provider: 'resend',
+        fromDomain: cfg.fromDomain,
+        domainVerified: false,
+        message: `Resend API từ chối kiểm tra domain (HTTP ${resp.status}). Kiểm tra quyền API key.`,
+        checkedAt,
+      };
+    }
+    const json = (await resp.json().catch(() => ({}))) as {
+      data?: Array<{ name?: string; status?: string }>;
+    };
+    const domains = Array.isArray(json.data) ? json.data : [];
+    const targetDomain = (cfg.fromDomain || 'nexoone.asia').toLowerCase();
+    const matched = domains.find((d) => (d.name || '').toLowerCase() === targetDomain);
+    const domainVerified = matched?.status === 'verified';
+    return {
+      ok: domainVerified,
+      status: domainVerified ? 'VERIFIED' : 'PARTIAL',
+      provider: 'resend',
+      fromDomain: cfg.fromDomain,
+      domainVerified,
+      message: domainVerified
+        ? `Kết nối Resend thành công và domain ${targetDomain} đã xác minh.`
+        : matched
+          ? `Kết nối Resend thành công nhưng domain ${targetDomain} đang ở trạng thái ${matched.status}.`
+          : `Kết nối Resend thành công nhưng chưa tìm thấy domain ${targetDomain} trong tài khoản Resend.`,
+      checkedAt,
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 'FAILED',
+      provider: 'resend',
+      fromDomain: cfg.fromDomain,
+      domainVerified: false,
+      message: 'Không thể kết nối tới Resend API từ môi trường máy chủ.',
+      checkedAt,
+    };
+  }
 }
 
 /**
@@ -406,12 +519,39 @@ export async function dispatchTransactionalEmail(input: {
   variables: Record<string, string | undefined>;
   attempt?: number;
   userOptedOut?: boolean;
+  idempotencyKey?: string;
 }): Promise<EmailDispatchResult> {
   const def = getEmailTemplateByKey(input.templateKey);
   const logId = `emlog_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const attempt = Math.max(1, Math.min(MAX_RETRY_ATTEMPTS, input.attempt ?? 1));
   const recipientMasked = maskEmailAddress(input.toEmail);
   const cfg = getEmailProviderConfig();
+
+  if (checkAndRememberIdempotencyKey(input.idempotencyKey)) {
+    appendDeliveryLog({
+      id: logId,
+      templateKey: input.templateKey,
+      recipientMasked,
+      provider: cfg.provider,
+      status: 'SKIPPED_DUPLICATE',
+      attempt,
+      maxAttempts: MAX_RETRY_ATTEMPTS,
+      nextRetryAt: null,
+      errorCode: 'DUPLICATE_NOTIFICATION_BLOCKED',
+      createdAt: new Date().toISOString(),
+    });
+    return {
+      ok: true,
+      status: 'SKIPPED_DUPLICATE',
+      provider: cfg.provider,
+      messageId: null,
+      attempt,
+      maxAttempts: MAX_RETRY_ATTEMPTS,
+      reason: 'Thông báo trùng idempotencyKey đã được bỏ qua để tránh gửi lặp.',
+      logId,
+      duplicate: true,
+    };
+  }
 
   if (def?.canOptOut && input.userOptedOut) {
     appendDeliveryLog({

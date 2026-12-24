@@ -1,34 +1,37 @@
-# OWNER ACTION CHECKLIST — NEXO ONE ASIA V4.0.0
+# OWNER ACTION CHECKLIST — NEXO ONE ASIA V4.0.1
 
-Danh sách các việc chỉ **chủ sở hữu** mới có quyền thực hiện (cần tài khoản, khóa bí mật, KYC hoặc phê duyệt pháp lý). Không lưu bất kỳ giá trị bí mật nào vào Git hoặc trình duyệt.
+Danh sách việc chỉ **chủ sở hữu** mới có quyền thực hiện (cần tài khoản, khóa bí mật, KYC hoặc phê duyệt pháp lý). Không lưu bất kỳ giá trị bí mật nào vào Git hoặc trình duyệt.
 
-## 1. Kho mã nguồn & Vercel (`BLOCKED_OWNER_ACTION`)
-- [ ] Push bản cập nhật `V4.0.0` (bao gồm `esbuild: "^0.28.0"`) lên `https://github.com/taminhnghia/NEXOONE-ASIA` nhánh `main`.
-- [ ] Kiểm tra Vercel project trỏ đúng repo `NEXOONE-ASIA`, domain `nexoone-asia.vercel.app` và `nexoone.asia`.
-- [ ] Cấu hình các biến môi trường cơ bản: `APP_ENV=production`, `BUSINESS_MODE=precommercial`, `APP_URL`, `OFFICIAL_SITE_URL`, `VERCEL_FALLBACK_URL`, `SESSION_SECRET`, `ORDER_RECEIPT_SECRET`, `WEBHOOK_SIGNING_SECRET`.
-- [ ] Giữ toàn bộ 6 cờ thanh toán ở giá trị `"false"`.
+## 1. Kho mã nguồn, Node 22 & Sửa lỗi HTTP 500 trên Vercel (`BLOCKED_OWNER_ACTION`)
+- [ ] Push bản cập nhật `V4.0.1` (bao gồm `engines.node >=22.0.0`, `esbuild: "^0.28.0"`, và redirect `www.nexoone.asia` trong `vercel.json`) lên `https://github.com/taminhnghia/NEXOONE-ASIA` nhánh `main`.
+- [ ] Trong **Vercel → Project Settings → General → Node.js Version**, xác nhận chọn **22.x**.
+- [ ] Tạo/cập nhật `package-lock.json` trong repo local rồi chạy `npm audit --omit=dev` và xác nhận GitHub Actions CI chạy xanh đủ **13 bài test Firestore Emulator**.
+- [ ] Sau khi deploy V4.0.1, mở **Vercel Logs** và kiểm tra `GET https://nexoone.asia/api/health` trả **HTTP 200** (xác nhận hết lỗi `FUNCTION_INVOCATION_FAILED` trên `/api/health`, `/api/ops`, `/api/leads`, `/api/orders`).
+- [ ] Trong **Vercel → Domains**, xác nhận `www.nexoone.asia` chuyển hướng **308 Permanent Redirect** sang `https://nexoone.asia`.
+- [ ] Cấu hình các biến cơ bản trên Vercel: `APP_ENV=production`, `BUSINESS_MODE=precommercial`, `APP_URL`, `OFFICIAL_SITE_URL`, `VERCEL_FALLBACK_URL`, `SESSION_SECRET`, `ORDER_RECEIPT_SECRET`, `WEBHOOK_SIGNING_SECRET`.
 
 ## 2. Firebase & Database — Gate G16 (`BLOCKED_OWNER_ACTION`)
-- [ ] Tạo/cấp Service Account với quyền tối thiểu (`roles/datastore.user`) cho project `aqueous-zephyr-v4cnq`.
-- [ ] Đặt `FIREBASE_SERVICE_ACCOUNT_JSON` (hoặc 4 biến tách rời) và `FIREBASE_DATABASE_ID=ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91` trên Vercel.
-- [ ] Gọi `GET /api/health?probe=db` và xác nhận `databaseState: "READ_VERIFIED"`.
-- [ ] Sao lưu rules hiện tại, rà soát diff `DRAFT_firestore.rules` và `database/firestore.indexes.json` rồi mới deploy khi bạn phê duyệt.
-- [ ] Vào Firebase Auth → Settings → Authorized Domains, thêm: `nexoone.asia`, `www.nexoone.asia`, `nexoone-asia.vercel.app`.
+- [ ] Cấp Service Account tối thiểu (`roles/datastore.user`) cho project **`aqueous-zephyr-v4cnq`**.
+- [ ] Đặt `FIREBASE_SERVICE_ACCOUNT_JSON` và `FIREBASE_DATABASE_ID=ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91` trên Vercel Production.
+- [ ] Gọi `GET https://nexoone.asia/api/health?probe=db` và xác nhận `databaseState: "READ_VERIFIED"`.
+- [ ] Sao lưu rules hiện tại, bật Scheduled Backups/PITR trước khi mở bán, rà soát diff `DRAFT_firestore.rules` rồi mới duyệt triển khai production.
+- [ ] Vào **Firebase Auth → Settings → Authorized Domains**, thêm: `nexoone.asia`, `www.nexoone.asia`, `nexoone-asia.vercel.app`.
 
-## 3. Email giao dịch (`NOT_CONFIGURED`)
-- [ ] Tạo tài khoản Resend / SendGrid và xác minh domain `nexoone.asia`.
+## 3. Resend Email Center (`NOT_CONFIGURED`)
+- [ ] Tạo tài khoản Resend và xác minh tên miền `nexoone.asia`.
 - [ ] Thêm bản ghi DNS `SPF`, `DKIM`, `DMARC` theo mẫu tại `/admin/production-readiness` (tab Email Center).
-- [ ] Cấu hình `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` trên Vercel.
+- [ ] Đặt `EMAIL_PROVIDER=resend`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM=noreply@nexoone.asia`, `EMAIL_REPLY_TO` trên Vercel.
+- [ ] Bấm **Kiểm tra kết nối an toàn** trên thẻ Resend tại `/admin/production-readiness` (probe chỉ đọc `GET /domains`, không gửi email thật).
 
 ## 4. PayOS & Thanh toán — Gate G18 (`BLOCKED_OWNER_ACTION`)
-- [ ] Hoàn tất KYC doanh nghiệp với PayOS / ngân hàng.
+- [ ] Hoàn tất KYC doanh nghiệp với PayOS và tạo kênh thanh toán chính thức.
 - [ ] Cấu hình đủ 4 biến: `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_MERCHANT_ACCOUNT_NUMBER`.
 - [ ] Đăng ký webhook: `https://nexoone.asia/api/ops?action=payment_webhook&provider=payos`.
-- [ ] Thực hiện kiểm thử giao dịch thật giá trị nhỏ có chủ sở hữu giám sát & phê duyệt.
-- [ ] Cung cấp `COMPANY_BANK_ACCOUNT`, `VIETQR_BANK_BIN`, `VIETQR_ACCOUNT_NAME` cho đối soát thủ công maker-checker.
+- [ ] Giữ toàn bộ 6 cờ thanh toán = `"false"` cho tới khi test giao dịch thật giá trị nhỏ có chủ sở hữu phê duyệt.
 
-## 5. Pháp lý & Khai trương thương mại (`BLOCKED_OWNER_ACTION`)
-- [ ] Luật sư rà soát Điều khoản dịch vụ, Chính sách bảo mật, Chính sách hoàn tiền, SLA.
-- [ ] Kế toán/thuế xác nhận cấu hình VAT và tích hợp hóa đơn điện tử (`EINVOICE_PROVIDER_API_KEY`).
-- [ ] Hoàn tất UAT live (G17): J01–J15 & A01–A15 trên URL thật.
-- [ ] Chỉ ký duyệt đổi `BUSINESS_MODE=commercial`, bật SEO indexing và mở cờ thanh toán khi tất cả cổng G16–G18 đạt.
+## 5. Vận hành khuyến nghị & Pháp lý (`BLOCKED_OWNER_ACTION`)
+- [ ] (Khuyến nghị) Thêm `SENTRY_DSN`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` trên Vercel.
+- [ ] (Tùy chọn) Thêm `FACEBOOK_CLIENT_ID`/`FACEBOOK_CLIENT_SECRET` hoặc `DOMAIN_REGISTRAR_API_KEY`.
+- [ ] Luật sư rà soát Điều khoản, Chính sách bảo mật (NĐ 13/2023/NĐ-CP), Chính sách hoàn tiền, SLA.
+- [ ] Kế toán/thuế duyệt VAT và kết nối nhà cung cấp hóa đơn điện tử (`EINVOICE_PROVIDER_API_KEY`).
+- [ ] Hoàn tất UAT live (G17) và chỉ ký duyệt chuyển `BUSINESS_MODE=commercial` khi **cả 7 cổng** đạt `VERIFIED`.

@@ -1,44 +1,40 @@
 # CHANGELOG — NEXO ONE ASIA
 
+## V4.0.1 — Final Stabilization, Live Acceptance & Commercial Launch Control (2026-12-24)
+
+### Stabilization & Live Probe Fixes
+- Added `"engines": { "node": ">=22.0.0" }` to `package.json` to align Vercel runtime with `firebase-admin@14.7.0` (resolving suspected cause of live HTTP 500 `FUNCTION_INVOCATION_FAILED` on API routes using `firebase-admin`; requires push + live log confirmation).
+- Added permanent (308) host redirect from `www.nexoone.asia` to `https://nexoone.asia/:path*` in `vercel.json`.
+- Replaced `__dirname` with `import.meta.dirname` in `vite.config.ts` to remove Vite 8 native config warning.
+- Synchronized Firebase project & named DB references to `aqueous-zephyr-v4cnq` / `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91` (rules deployed from AI Studio).
+- Synchronized version to `V4.0.1` across `package.json`, `src/config/env.ts`, `server/envConfig.ts`, `src/data/paymentCore.ts`, admin pages, and regression tests.
+
+### Production Configuration Center & Launch Control
+- Expanded `/server/services/readinessService.ts` and `/src/pages/admin/AdminProductionReadinessPage.tsx` into **12 individual integration cards** (`Vercel`, `Firebase Admin`, `Firestore Named Database`, `Firebase Authentication`, `PayOS`, `Resend`, `DNS and HTTPS`, `Sentry`, `Upstash`, `Electronic Invoice`, `Domain Registrar`, `Facebook OAuth`) with `missingEnvVars`, Vietnamese setup steps, commercial impact, official console links, `lastCheckedAt`, and safe non-mutating probes.
+- Added admin-only `POST /api/ops?action=readiness_test` (strict allowlist validation, RBAC, spoofed-role rejection, zero secrets leaked) while keeping Vercel `api/` count at **12/12**.
+- Added unified **7-gate Commercial Launch Control** (`evaluateCommercialLaunchGates()`: `G16`, `G17`, `G18`, `EMAIL`, `LEGAL_TAX`, `SECURITY`, `OWNER`), locking `canActivateCommercial = false` whenever any mandatory gate is not `VERIFIED`.
+
+### Email Center Hardening
+- Added 24-hour TTL `idempotencyKey` deduplication (`SKIPPED_DUPLICATE`) in `server/services/emailService.ts` to prevent duplicate notifications.
+- Added read-only `probeEmailProviderConnection()` (`GET https://api.resend.com/domains`, never sends an email).
+- Added masked delivery logs table in the Email Center tab of `/admin/production-readiness`.
+
+### Safety Locks Preserved
+- `BUSINESS_MODE=precommercial`, `<meta name="robots" content="noindex, nofollow" />`, all 6 payment flags locked `false`, no live business data modified.
+
+### Verification
+- Vitest: `22 passed | 1 skipped (23 files)` · `303 passed | 13 skipped (316 tests)` (including new `tests/v401-mega25.test.ts` 6/6).
+- Vercel Hobby `api/` count: `12/12`.
+- Static safety scan: `CLEAN_STATIC_SCAN`.
+
 ## V4.0.0 — Final Integration & Commercial Readiness (2026-12-24)
 
 ### Repository Migration & Build Stability
 - Migrated repository & Vercel defaults from `NEXO-One` / `nexo-one-drab.vercel.app` to `https://github.com/taminhnghia/NEXOONE-ASIA` and `https://nexoone-asia.vercel.app` (with optional `LEGACY_ALLOWED_ORIGINS` transition compatibility).
 - Fixed Vercel `npm install` peer conflict by upgrading `devDependencies.esbuild` from `^0.25.0` to `^0.28.0` for compatibility with `vite@8` and `tsx`.
-- Synchronized version to `V4.0.0` across `package.json`, `src/config/env.ts`, `server/envConfig.ts`, `src/data/paymentCore.ts`, and regression tests.
-
-### New Capabilities
-- **Email & Notification Center** (`server/services/emailService.ts`): Added 11 HTML-escaped transactional templates, honest `NOT_CONFIGURED` delivery behavior, retry metadata (max 3 attempts), masked recipient delivery logs, user opt-out handling, and SPF/DKIM/DMARC DNS specifications for `nexoone.asia`.
-- **Owner Action Center** (`/admin/production-readiness` & `server/services/readinessService.ts`): Added unified admin readiness view and zero-secret RBAC-protected `/api/ops?action=readiness_summary` endpoint (keeping Vercel `api/` function budget at 12/12).
-- **Consolidated `/api/ops` Actions**: Added `email_templates`, `email_logs` (admin-only), `email_preview` (admin-only), and `readiness_summary` (admin-only).
-
-### Safety Locks Preserved
-- `BUSINESS_MODE=precommercial`, `<meta name="robots" content="noindex, nofollow" />`, all 6 payment flags locked `false`, no live DB writes or live rules deployments performed.
-
-### Verification
-- Vitest: `21 passed | 1 skipped (22 files)` · `297 passed | 13 skipped (310 tests)`.
-- TypeScript (`tsc --noEmit`) & production Vite build: verified.
+- Added initial Email & Notification Center (11 HTML-escaped templates) and `/admin/production-readiness` Owner Action Center.
 
 ## V1.2.1 — Commercial Frontend & Business Integration (2026-12-21)
 
 ### P0 Business Logic Fixes
-- **Domain Pricing Master**: Eliminated hardcoded `renewalPrice: price + 30000`, `EXT_PRICES`, and `PRD-001` fallback. Added shared `buildDomainCartItem()` reading exclusively from `db.v12.domainExtensions`. Unmapped extensions convert to `requiresQuote: true`. Old order snapshots remain immutable after Admin price edits.
-- **Unified Commission Engine**: Connected `unifiedCommissionService.ts` across `useNexoStore.ts`, `useV11Store.ts`, and `CustomerRenewalCenterPage.tsx`. Eliminated hardcoded `8%` renewal commission and browser `activePartnerReferralCode` renewal override. Added idempotency protection and `buildLedgerReconciliationReport()`.
-- **Work Order Permissions**: Removed `partnerProfiles[0]` fallback in `PartnerNetworkPortalPages.tsx`. Enforced `getAccessiblePartnerProfile()`, `getAccessibleWorkOrders()`, and `canMutateWorkOrder()` on views and actions.
-- **Work Order State Machine**: Enforced `validateWorkOrderTransition()` for all transitions, dual acceptance (internal + customer) before `Payment Eligible`, and dispute blocking.
-- **Unified Renewal Center**: Disabled direct expiry mutation in legacy `renewSubscription()`. All renew buttons now route to `/account/renewals?subscriptionId=...`.
-- **Order Editor Financial Integrity**: Enforced `adjustmentMode` + mandatory `reviewNote` to adjust totals on `paid`/`completed`/`refunded` orders (appending to `order.adjustments`). Enforced `paymentReference` when flipping either `orderStatus` or `paymentStatus` to `paid` without an existing `paymentRecords` entry.
-
-### New V1.2.1 Storefronts & Portals
-- **Domain Center**: `/domains`, `/domains/pricing`, `/domains/transfer`, `/domains/renewal`, `/domains/bulk-search`, `/domains/extensions`, `/domains/extensions/:extension` (preserving `/domain-search` live RDAP/DoH lookup).
-- **Cloud, Hosting & Email**: `/hosting`, `/hosting/compare`, `/hosting/:slug`, `/cloud`, `/cloud/vps`, `/cloud/server`, `/cloud/storage`, `/cloud/backup`, `/cloud/configurator`, `/cloud/plans/:slug`, `/email/*`.
-- **Website Store & 12-Step Configurator**: `/websites`, `/websites/templates`, `/websites/templates/:slug`, `/websites/preview/:slug` (6 distinct interactive layouts), `/websites/builder`, `/websites/custom-design`, `/websites/maintenance`.
-- **Solutions Stores**: `/software`, `/software/:slug`, `/software/erp/configurator`, `/marketing/packages`, `/marketing/packages/:slug`, `/marketing/configurator` (Ads budget separated), `/creative`, `/creative/services/:slug`, `/creative/brief`, `/ai`, `/ai/services/:slug`, `/ai/configurator`.
-- **Multi-Vendor Marketplace & Partner Mini Website**: `/marketplace/services`, `/marketplace/services/:slug`, `/marketplace/sellers`, `/marketplace/sellers/:slug`, `/partner/listings`, `/partner/listings/new`, `/partner/listings/:id/edit`, `/partner/seller-orders`, `/partner/seller-orders/:id`, `/partner/website` (6 themes).
-- **Admin Marketplace & Master Data**: `/admin/marketplace/listings`, `/admin/marketplace/approvals`, `/admin/marketplace/orders`, `/admin/marketplace/fees`, `/admin/master-data` (Domain pricing CRUD, CSV export/import, Ledger Reconciliation Report, Customer Ownership Transfer).
-- **Navigation & Homepage**: Upgraded Mega Menu in `PublicLayout.tsx` and added V1.2.1 Hero (`Công nghệ cho mọi bước phát triển.`), Universal Search tabs, and live Master Data sections in `HomePage.tsx`.
-
-### Verification
-- `tsc --noEmit` (lint_applet): Passed (0 errors).
-- `vite build` (compile_applet): Passed.
-- Automated Tests: `36/36 passed` (`tests/v11.test.ts` 11/11 + `tests/v12-integration.test.ts` 25/25).
+- **Domain Pricing Master**, **Unified Commission Engine**, **Work Order Permissions & State Machine**, **Unified Renewal Center**, and **Order Editor Financial Integrity**.

@@ -1,28 +1,25 @@
-# PRODUCTION READINESS — NEXO ONE ASIA V4.0.0
+# PRODUCTION READINESS — NEXO ONE ASIA V4.0.1
 
-Ngày cập nhật: `2026-12-24`  
-Baseline: `V3.9.9 (Final Prompt 23)` → Release: `V4.0.0 Commercial Readiness`  
-Trạng thái tổng thể: **PARTIAL — BLOCKED_OWNER_ACTION (Pre-Commercial Lock Active)**
+- **Ngày cập nhật**: `2026-12-24`
+- **Baseline**: `V4.0.0` → **Release**: `V4.0.1 Production Acceptance`
+- **Trạng thái tổng thể**: **`PARTIAL` — `BLOCKED_OWNER_ACTION` (Commercial Launch Lock Active)**
+- **Firebase Project / Named DB**: `aqueous-zephyr-v4cnq` / `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`
 
-## Ma trận trạng thái 13 Phase
+## 1. Unified 7-Gate Commercial Launch Control
 
-| Phase | Hạng mục | Trạng thái | Ghi chú thực tế |
-|---|---|---|---|
-| 01 | Repository Migration (`NEXOONE-ASIA` & `nexoone-asia.vercel.app`) | `VERIFIED` | Đã thay toàn bộ URL cũ trong runtime/config/tests; hỗ trợ tùy chọn `LEGACY_ALLOWED_ORIGINS`. Đã sửa `esbuild ^0.28.0` để qua `npm install` trên Vercel. |
-| 02 | Database Production Acceptance (G16) | `BLOCKED_OWNER_ACTION` | Probe đọc không ghi (`GET /api/health?probe=db`) & phân loại lỗi đã sẵn sàng; thiếu `FIREBASE_SERVICE_ACCOUNT_JSON` và phê duyệt deploy live rules/indexes. |
-| 03 | Authentication & Account Center | `PARTIAL` | Google Login, Email/Password, xác thực email, quên/đặt lại mật khẩu, Facebook OAuth (tùy chọn) đã có; cần xác minh Authorized Domains trên URL live. |
-| 04 | Commercial Service Catalog | `IMPLEMENTED` | Đầy đủ nhóm tên miền, hosting, VPS/cloud, email, website, ERP/CRM, AI, marketing, tư vấn, bảo trì. Không bịa trạng thái tồn kho nhà cung cấp. |
-| 05 | Order Management & Service Fulfillment | `IMPLEMENTED` | Vòng đời Inquiry → Lead → Quote → Order → Payment → Verify → Provision → Activate → Renew → Support có định giá server-side & fallback thủ công. |
-| 06 | PayOS & Payment Integration (G18) | `BLOCKED_OWNER_ACTION` | Hợp đồng adapter, webhook HMAC, idempotency, maker-checker bank transfer đã sẵn sàng; toàn bộ 6 cờ thanh toán khóa `false` chờ KYC và phê duyệt. |
-| 07 | Email & Notification Center | `IMPLEMENTED` | Đã thêm `server/services/emailService.ts` với 11 mẫu HTML-escaped, retry tối đa 3 lần, log che email, tùy chọn opt-out và cấu hình SPF/DKIM/DMARC. Chờ `EMAIL_PROVIDER_API_KEY`. |
-| 08 | Partner & Affiliate Center | `IMPLEMENTED` | Đã có đăng ký đối tác, referral code/link, chống tự giới thiệu (`verifyReferralCodeFromServer`), quy tắc hoa hồng, ví đối soát và dashboard. |
-| 09 | Admin Business Control Center | `IMPLEMENTED` | Unified Admin Console + Super Admin Console + Finance + Automation + Data Quality + Master Data + Owner Action Center. |
-| 10 | UI/UX & Performance | `PARTIAL` | Lazy-load routes, dark/light support, responsive mobile/desktop, loading/empty/error states đã triển khai; cần kiểm thử browser trực tiếp trên URL deploy thật. |
-| 11 | Security & Legal | `PARTIAL` | Không có hardcoded secret, không dùng `dangerouslySetInnerHTML`, rate limit, Zod validation, secure cookies (`HttpOnly; Secure; SameSite=None; Partitioned`). Cần rà soát pháp lý chuyên môn. |
-| 12 | Live UAT & Deployment (G17) | `BLOCKED_OWNER_ACTION` | Automated suite đạt `297 passed | 13 skipped` (310 tổng), TypeScript & production build xanh; cần chạy UAT live J01–J15 & A01–A15 trên `nexoone-asia.vercel.app` và `nexoone.asia`. |
-| 13 | Owner Action Center (`/admin/production-readiness`) | `IMPLEMENTED` | Đã tạo trang `/admin/production-readiness` và API admin-only `/api/ops?action=readiness_summary` (0 secret leaked). |
+Hệ thống thực thi `evaluateCommercialLaunchGates()` fail-closed: `canActivateCommercial` chỉ chuyển `true` khi **cả 7 cổng bắt buộc** đạt `VERIFIED`.
 
-## Khóa bảo vệ đang bật
-- `BUSINESS_MODE=precommercial`
-- `<meta name="robots" content="noindex, nofollow" />`
-- `PAYMENT_ENABLED=false`, `LIVE_PAYMENT_ENABLED=false`, `PAYMENT_SANDBOX_ENABLED=false`, `AUTO_REFUND_ENABLED=false`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`
+| Cổng | Nội dung | Bắt buộc | Trạng thái | Lý do chặn hiện tại |
+|---|---|---|---|---|
+| `G16` | Database Production Acceptance (Named Firestore DB) | Có | `BLOCKED_OWNER_ACTION` | Thiếu `FIREBASE_SERVICE_ACCOUNT_JSON` trên Vercel Production & chưa xác minh `READ_VERIFIED` live. |
+| `G17` | Live Deployment & Domain Acceptance | Có | `FAILED` / `BLOCKED_OWNER_ACTION` | Cần push V4.0.1 (`engines.node >=22` + redirect `www`) để sửa HTTP 500 trên các API dùng `firebase-admin`. |
+| `G18` | PayOS & Live Payment Acceptance | Có | `BLOCKED_OWNER_ACTION` | Giữ `PAYMENT_ENABLED=false` và `LIVE_PAYMENT_ENABLED=false` chờ KYC, 4 biến `PAYOS_*`, webhook và giao dịch test nhỏ. |
+| `EMAIL` | Transactional Email (Resend + SPF/DKIM/DMARC) | Có | `NOT_CONFIGURED` | Thiếu `EMAIL_PROVIDER_API_KEY` và `EMAIL_FROM` + chưa xác minh DNS domain `nexoone.asia`. |
+| `LEGAL_TAX` | Legal, Privacy & E-Invoice / VAT Approval | Có | `BLOCKED_OWNER_ACTION` | Chờ luật sư duyệt điều khoản/bảo mật/hoàn tiền và kế toán duyệt VAT/hóa đơn điện tử. |
+| `SECURITY` | Security & Signing Secrets Acceptance | Có | `BLOCKED_OWNER_ACTION` | Chưa xác nhận `SESSION_SECRET` / `ORDER_RECEIPT_SECRET` trên Vercel Production. |
+| `OWNER` | Explicit Owner Launch Approval | Có | `BLOCKED_OWNER_ACTION` | Chủ sở hữu chỉ ký duyệt sau khi đủ 6 cổng trên đạt `VERIFIED`. |
+
+## 2. Trạng thái kỹ thuật nổi bật
+- **12 thẻ tích hợp độc lập** tại `/admin/production-readiness` kèm nút **Kiểm tra kết nối an toàn** (`POST /api/ops?action=readiness_test`, HTTP 401 khi chưa đăng nhập, zero secret leaked).
+- **Email Center**: 11 mẫu HTML-escaped, ưu tiên Resend, chống gửi lặp qua `idempotencyKey` (TTL 24h), probe đọc `GET /domains` không gửi email thật.
+- **Khóa an toàn**: `BUSINESS_MODE=precommercial`, `<meta name="robots" content="noindex, nofollow" />`, toàn bộ 6 cờ thanh toán = `false`, `api/` = `12/12`.

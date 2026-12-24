@@ -14,7 +14,11 @@ import {
   renderEmailTemplate,
   type EmailTemplateKey,
 } from '../services/emailService.js';
-import { buildProductionReadinessSummary } from '../services/readinessService.js';
+import {
+  buildProductionReadinessSummary,
+  runSafeReadinessTest,
+  type SafeTestKey,
+} from '../services/readinessService.js';
 import {
   AUTOMATION_WORKFLOW_TEMPLATES_20,
   getServerExecutiveKpis,
@@ -25,6 +29,21 @@ import {
   verifyReferralCodeFromServer,
 } from '../services/opsService.js';
 import { handlePaymentAction } from './paymentApi.js';
+
+const ALLOWED_SAFE_TEST_KEYS = new Set<SafeTestKey>([
+  'vercel',
+  'firebase_admin',
+  'firestore_named_db',
+  'firebase_auth',
+  'payos',
+  'resend',
+  'dns_https',
+  'sentry',
+  'upstash',
+  'einvoice',
+  'domain_registrar',
+  'facebook_oauth',
+]);
 
 export async function opsHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
@@ -203,6 +222,23 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    if (action === 'readiness_test') {
+      if (req.method !== 'POST') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được chạy kiểm tra kết nối an toàn.');
+      }
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const rawKey = typeof body.testKey === 'string' ? body.testKey.trim().toLowerCase() : '';
+      if (!ALLOWED_SAFE_TEST_KEYS.has(rawKey as SafeTestKey)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Mã kiểm tra kết nối (testKey) không hợp lệ.');
+      }
+      const result = await runSafeReadinessTest(rawKey as SafeTestKey);
+      sendSuccess(res, 200, result, requestId);
+      return;
+    }
+
     if (await handlePaymentAction(action, req, res, requestId)) {
       return;
     }
@@ -210,7 +246,7 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'Thiếu hoặc sai tham số action (hỗ trợ: kpis, verify_referral, automation, automation_templates, automation_run, automation_replay, email_templates, email_logs, email_preview, readiness_summary).'
+      'Thiếu hoặc sai tham số action (hỗ trợ: kpis, verify_referral, automation, automation_templates, automation_run, automation_replay, email_templates, email_logs, email_preview, readiness_summary, readiness_test).'
     );
   } catch (err) {
     sendError(res, err, requestId);

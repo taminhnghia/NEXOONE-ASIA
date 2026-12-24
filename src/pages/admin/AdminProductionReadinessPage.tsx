@@ -5,9 +5,11 @@ import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  FlaskConical,
   Lock,
   Mail,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,17 +23,39 @@ type ReadinessStatusLabel =
   | 'NOT_CONFIGURED'
   | 'FAILED';
 
-interface IntegrationRow {
+type CommercialImpactLevel = 'BLOCKER' | 'RECOMMENDED' | 'OPTIONAL';
+
+interface IntegrationCard {
   id: string;
   name: string;
   category: string;
   status: ReadinessStatusLabel;
   requiredEnvVars: string[];
-  instructions: string;
+  missingEnvVars: string[];
   consoleUrl: string;
+  instructions: string;
+  stepsVi: string[];
   verificationResult: string;
+  lastCheckedAt: string;
+  safeTestKey: string;
   ownerAction: string;
+  commercialImpact: CommercialImpactLevel;
   commercialBlocker: boolean;
+}
+
+interface LaunchGateRow {
+  gate: string;
+  title: string;
+  mandatory?: boolean;
+  status: ReadinessStatusLabel;
+  blockerReason: string;
+}
+
+interface CommercialLaunchControl {
+  canActivateCommercial: boolean;
+  blockingGates: string[];
+  summaryVi: string;
+  gates: LaunchGateRow[];
 }
 
 interface ReadinessPayload {
@@ -54,13 +78,17 @@ interface ReadinessPayload {
     failed: number;
     commercialBlockers: number;
   };
-  integrations: IntegrationRow[];
-  gates: Array<{
-    gate: string;
-    title: string;
-    status: ReadinessStatusLabel;
-    blockerReason: string;
-  }>;
+  integrations: IntegrationCard[];
+  launchControl?: CommercialLaunchControl;
+  gates: LaunchGateRow[];
+}
+
+interface SafeTestResult {
+  testKey: string;
+  ok: boolean;
+  status: ReadinessStatusLabel;
+  message: string;
+  checkedAt: string;
 }
 
 interface EmailTemplateRow {
@@ -78,6 +106,17 @@ interface EmailDnsRow {
   value: string;
   purpose: 'SPF' | 'DKIM' | 'DMARC';
   noteVi: string;
+}
+
+interface EmailLogRow {
+  id: string;
+  templateKey: string;
+  recipientMasked: string;
+  status: string;
+  provider: string;
+  attempt: number;
+  createdAt: string;
+  errorMessage?: string;
 }
 
 interface EmailTemplatesResponse {
@@ -108,6 +147,23 @@ interface HealthResponse {
 function statusClass(status: ReadinessStatusLabel): string {
   switch (status) {
     case 'VERIFIED':
+      return 'text-[#16A34A] border-[#BBF7D0] bg-[#F0FDF4] dark:bg-emerald-950/30 dark:border-emerald-800';
+    case 'IMPLEMENTED':
+      return 'text-[#155EEF] border-[#BFDBFE] bg-[#EFF6FF] dark:bg-blue-950/30 dark:border-blue-800';
+    case 'PARTIAL':
+      return 'text-[#0284C7] border-[#BAE6FD] bg-[#F0F9FF] dark:bg-sky-950/30 dark:border-sky-800';
+    case 'BLOCKED_OWNER_ACTION':
+      return 'text-[#B45309] border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-950/30 dark:border-amber-800';
+    case 'FAILED':
+      return 'text-[#B91C1C] border-[#FECACA] bg-[#FEF2F2] dark:bg-red-950/30 dark:border-red-800';
+    default:
+      return 'text-[#475467] border-[#E4E7EC] bg-[#F8FAFC] dark:text-slate-300 dark:border-slate-700 dark:bg-slate-800/50';
+  }
+}
+
+function statusTextClass(status: ReadinessStatusLabel): string {
+  switch (status) {
+    case 'VERIFIED':
       return 'text-[#16A34A]';
     case 'IMPLEMENTED':
       return 'text-[#155EEF]';
@@ -122,6 +178,76 @@ function statusClass(status: ReadinessStatusLabel): string {
   }
 }
 
+function impactLabelVi(level: CommercialImpactLevel): { text: string; className: string } {
+  switch (level) {
+    case 'BLOCKER':
+      return { text: 'Chặn mở bán thương mại', className: 'text-[#B45309] dark:text-amber-400' };
+    case 'RECOMMENDED':
+      return { text: 'Khuyến nghị trước ra mắt', className: 'text-[#0284C7] dark:text-sky-400' };
+    default:
+      return { text: 'Tùy chọn giai đoạn sau', className: 'text-[#667085] dark:text-slate-400' };
+  }
+}
+
+function formatTime(iso: string | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('vi-VN', { hour12: false });
+}
+
+const DEFAULT_SEVEN_GATES: LaunchGateRow[] = [
+  {
+    gate: 'G16',
+    title: 'Database Production Acceptance (Named Firestore DB)',
+    mandatory: true,
+    status: 'BLOCKED_OWNER_ACTION',
+    blockerReason: 'Cần xác minh Firebase Admin SDK và deploy rules/indexes có phê duyệt.',
+  },
+  {
+    gate: 'G17',
+    title: 'Live Deployment & Domain Acceptance (J01–J15 / A01–A15)',
+    mandatory: true,
+    status: 'BLOCKED_OWNER_ACTION',
+    blockerReason: 'Cần kiểm tra lại deploy V4.0.1 trên nexoone.asia và redirect www → apex.',
+  },
+  {
+    gate: 'G18',
+    title: 'PayOS & Live Payment Acceptance',
+    mandatory: true,
+    status: 'BLOCKED_OWNER_ACTION',
+    blockerReason: 'Cần hoàn tất KYC, cấu hình đủ 4 biến PAYOS_* và giữ khóa thanh toán = false.',
+  },
+  {
+    gate: 'EMAIL',
+    title: 'Transactional Email Acceptance (Resend + SPF/DKIM/DMARC)',
+    mandatory: true,
+    status: 'NOT_CONFIGURED',
+    blockerReason: 'Cần xác minh domain nexoone.asia trên Resend và thêm API key.',
+  },
+  {
+    gate: 'LEGAL_TAX',
+    title: 'Legal, Privacy & E-Invoice / VAT Approval',
+    mandatory: true,
+    status: 'BLOCKED_OWNER_ACTION',
+    blockerReason: 'Cần rà soát pháp lý, điều khoản/hoàn tiền và hợp đồng hóa đơn điện tử.',
+  },
+  {
+    gate: 'SECURITY',
+    title: 'Security & Signing Secrets Acceptance',
+    mandatory: true,
+    status: 'BLOCKED_OWNER_ACTION',
+    blockerReason: 'Cần thiết lập SESSION_SECRET và ORDER_RECEIPT_SECRET trên Vercel Production.',
+  },
+  {
+    gate: 'OWNER',
+    title: 'Explicit Owner Launch Approval',
+    mandatory: true,
+    status: 'BLOCKED_OWNER_ACTION',
+    blockerReason: 'Chủ sở hữu chỉ mở BUSINESS_MODE=commercial sau khi đủ 6 cổng trên đạt VERIFIED.',
+  },
+];
+
 export const AdminProductionReadinessPage: React.FC = () => {
   const { firebaseUser } = useAuth();
   const [activeTab, setActiveTab] = useState<'integrations' | 'email' | 'gates'>('integrations');
@@ -130,7 +256,10 @@ export const AdminProductionReadinessPage: React.FC = () => {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [readiness, setReadiness] = useState<ReadinessPayload | null>(null);
   const [emailMeta, setEmailMeta] = useState<EmailTemplatesResponse | null>(null);
+  const [emailLogs, setEmailLogs] = useState<EmailLogRow[]>([]);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [testingKey, setTestingKey] = useState<string | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, SafeTestResult>>({});
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -151,17 +280,25 @@ export const AdminProductionReadinessPage: React.FC = () => {
 
       if (firebaseUser) {
         const idToken = await firebaseUser.getIdToken();
-        const summaryRes = await fetch('/api/ops?action=readiness_summary', {
-          headers: { Authorization: `Bearer ${idToken}` },
-        });
+        const headers = { Authorization: `Bearer ${idToken}` };
+        const [summaryRes, logsRes] = await Promise.all([
+          fetch('/api/ops?action=readiness_summary', { headers }),
+          fetch('/api/ops?action=email_logs&limit=20', { headers }),
+        ]);
+
         if (summaryRes.ok) {
           const json = (await summaryRes.json()) as { data?: ReadinessPayload };
           if (json.data) setReadiness(json.data);
         } else if (summaryRes.status === 401 || summaryRes.status === 403) {
-          setAuthNotice('Đăng nhập bằng tài khoản quản trị viên để tải báo cáo tích hợp bảo mật từ máy chủ.');
+          setAuthNotice('Đăng nhập bằng tài khoản quản trị viên để tải đầy đủ 12 thẻ tích hợp và chạy kiểm tra an toàn.');
+        }
+
+        if (logsRes.ok) {
+          const json = (await logsRes.json()) as { data?: { logs?: EmailLogRow[] } };
+          if (Array.isArray(json.data?.logs)) setEmailLogs(json.data.logs);
         }
       } else {
-        setAuthNotice('Đang hiển thị dữ liệu công khai an toàn. Đăng nhập Admin để xem danh sách kiểm tra đầy đủ.');
+        setAuthNotice('Đang hiển thị dữ liệu công khai an toàn. Đăng nhập Admin để xem 12 thẻ tích hợp và chạy kiểm tra kết nối.');
       }
     } catch {
       setError('Không thể tải dữ liệu kiểm tra sẵn sàng lúc này. Vui lòng thử lại.');
@@ -174,18 +311,70 @@ export const AdminProductionReadinessPage: React.FC = () => {
     void loadData();
   }, [loadData]);
 
+  const handleSafeTest = async (testKey: string) => {
+    if (!firebaseUser) {
+      setAuthNotice('Vui lòng đăng nhập tài khoản quản trị viên để chạy kiểm tra kết nối an toàn.');
+      return;
+    }
+    setTestingKey(testKey);
+    setError(null);
+    try {
+      const idToken = await firebaseUser.getIdToken();
+      const res = await fetch('/api/ops?action=readiness_test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ testKey }),
+      });
+      const json = (await res.json()) as { data?: SafeTestResult; error?: { message?: string } };
+      if (!res.ok || !json.data) {
+        setTestResults((prev) => ({
+          ...prev,
+          [testKey]: {
+            testKey,
+            ok: false,
+            status: 'FAILED',
+            message: json.error?.message || `Yêu cầu kiểm tra thất bại (HTTP ${res.status}).`,
+            checkedAt: new Date().toISOString(),
+          },
+        }));
+      } else {
+        setTestResults((prev) => ({ ...prev, [testKey]: json.data! }));
+      }
+    } catch {
+      setTestResults((prev) => ({
+        ...prev,
+        [testKey]: {
+          testKey,
+          ok: false,
+          status: 'FAILED',
+          message: 'Lỗi kết nối mạng khi gọi kiểm tra an toàn.',
+          checkedAt: new Date().toISOString(),
+        },
+      }));
+    } finally {
+      setTestingKey(null);
+    }
+  };
+
+  const launchControl = readiness?.launchControl;
+  const gatesToDisplay = launchControl?.gates ?? readiness?.gates ?? DEFAULT_SEVEN_GATES;
+  const isCommercialLocked = !(launchControl?.canActivateCommercial ?? false);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E4E7EC] dark:border-slate-800 pb-5">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Owner Action Center · {readiness?.version || CLIENT_ENV.version}
+            <ShieldCheck className="w-4 h-4" /> Production Configuration Center · {readiness?.version || CLIENT_ENV.version}
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Sẵn sàng Thương mại NEXO ONE ASIA
+            Trung tâm Sẵn sàng &amp; Kiểm soát Ra mắt NEXO ONE ASIA
           </h1>
           <p className="text-sm text-[#667085] dark:text-slate-400 mt-1 max-w-3xl">
-            Tổng hợp trạng thái tích hợp, biến môi trường bắt buộc, hướng dẫn cấu hình và các nút chặn trước khi ra mắt thương mại. Không hiển thị bất kỳ giá trị bí mật nào.
+            Quản lý 12 tích hợp sản xuất, danh sách biến môi trường còn thiếu (chỉ hiện tên biến), hướng dẫn cấu hình tiếng Việt, kiểm tra kết nối không ghi dữ liệu và khóa an toàn 7 cổng thương mại.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -207,13 +396,44 @@ export const AdminProductionReadinessPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Unified 7-Gate Commercial Launch Control Banner */}
+      <div
+        className={`p-4 rounded-lg border flex flex-wrap items-start justify-between gap-3 ${
+          isCommercialLocked
+            ? 'border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-950/20 dark:border-amber-800'
+            : 'border-[#BBF7D0] bg-[#F0FDF4] dark:bg-emerald-950/20 dark:border-emerald-800'
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          {isCommercialLocked ? (
+            <ShieldAlert className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-[#16A34A] shrink-0 mt-0.5" />
+          )}
+          <div>
+            <p className={`text-sm font-bold ${isCommercialLocked ? 'text-[#92400E] dark:text-amber-300' : 'text-[#166534] dark:text-emerald-300'}`}>
+              {isCommercialLocked
+                ? 'Khóa An toàn Thương mại đang BẬT (Pre-Commercial Mode)'
+                : 'Tất cả 7 cổng nghiệm thu bắt buộc đã đạt VERIFIED'}
+            </p>
+            <p className={`text-xs mt-0.5 ${isCommercialLocked ? 'text-[#92400E]/90 dark:text-amber-200/80' : 'text-[#166534]/90'}`}>
+              {launchControl?.summaryVi ||
+                'Không thể kích hoạt chế độ commercial khi bất kỳ cổng bắt buộc nào (G16, G17, G18, EMAIL, LEGAL_TAX, SECURITY, OWNER) chưa đạt VERIFIED.'}
+            </p>
+          </div>
+        </div>
+        <div className="text-xs font-mono font-semibold text-[#92400E] dark:text-amber-300">
+          {isCommercialLocked ? `Chặn: ${(launchControl?.blockingGates ?? DEFAULT_SEVEN_GATES.map((g) => g.gate)).length}/7 cổng` : 'Sẵn sàng phê duyệt'}
+        </div>
+      </div>
+
       {error && (
         <div className="p-3.5 rounded-md border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] text-xs font-medium">
           {error}
         </div>
       )}
       {authNotice && (
-        <div className="p-3.5 rounded-md border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] text-xs">
+        <div className="p-3.5 rounded-md border border-[#BAE6FD] bg-[#F0F9FF] text-[#0369A1] dark:bg-sky-950/30 dark:border-sky-800 dark:text-sky-200 text-xs">
           {authNotice}
         </div>
       )}
@@ -230,21 +450,21 @@ export const AdminProductionReadinessPage: React.FC = () => {
           </p>
         </div>
         <div className="p-4 rounded-lg border border-[#E4E7EC] dark:border-slate-800 bg-white dark:bg-[#0F172A]">
-          <p className="text-[11px] font-medium text-[#667085]">Trạng thái Cơ sở dữ liệu</p>
+          <p className="text-[11px] font-medium text-[#667085]">Cơ sở dữ liệu (Named DB)</p>
           <p className="text-lg font-bold font-mono text-[#081B33] dark:text-white mt-1">
             {health?.databaseState || 'CHECKING...'}
           </p>
           <p className="text-[11px] text-[#667085] mt-1">
-            Read verified: {health?.databaseMeta?.readVerified ? 'YES' : 'NO'} · Write: LOCKED
+            Read: {health?.databaseMeta?.readVerified ? 'VERIFIED' : 'NO'} · Write: LOCKED
           </p>
         </div>
         <div className="p-4 rounded-lg border border-[#E4E7EC] dark:border-slate-800 bg-white dark:bg-[#0F172A]">
-          <p className="text-[11px] font-medium text-[#667085]">Blocker thương mại còn lại</p>
+          <p className="text-[11px] font-medium text-[#667085]">Thẻ tích hợp blocking</p>
           <p className="text-lg font-bold font-mono text-[#D97706] mt-1">
-            {readiness ? readiness.counts.commercialBlockers : '—'}
+            {readiness ? `${readiness.counts.commercialBlockers} / ${readiness.counts.total}` : '— / 12'}
           </p>
           <p className="text-[11px] text-[#667085] mt-1 inline-flex items-center gap-1">
-            <AlertTriangle className="w-3 h-3 text-[#D97706]" /> Cần phê duyệt chủ sở hữu
+            <AlertTriangle className="w-3 h-3 text-[#D97706]" /> Cần hành động chủ sở hữu
           </p>
         </div>
         <div className="p-4 rounded-lg border border-[#E4E7EC] dark:border-slate-800 bg-white dark:bg-[#0F172A]">
@@ -253,7 +473,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             {emailMeta ? emailMeta.count : 11} templates
           </p>
           <p className="text-[11px] text-[#667085] mt-1 inline-flex items-center gap-1">
-            <Mail className="w-3 h-3" /> Provider: {emailMeta?.configured ? emailMeta.provider : 'not_configured'}
+            <Mail className="w-3 h-3" /> {emailMeta?.configured ? emailMeta.provider : 'resend (not_configured)'}
           </p>
         </div>
       </div>
@@ -261,9 +481,9 @@ export const AdminProductionReadinessPage: React.FC = () => {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[#E4E7EC] dark:border-slate-800">
         {[
-          { key: 'integrations', label: 'Tích hợp & Hành động Chủ sở hữu' },
+          { key: 'integrations', label: `12 Tích hợp Sản xuất (${readiness?.counts.total ?? 12})` },
           { key: 'email', label: 'Email Center & DNS (SPF/DKIM/DMARC)' },
-          { key: 'gates', label: 'Cổng Nghiệm thu (G16–G18) & Khóa an toàn' },
+          { key: 'gates', label: 'Kiểm soát Ra mắt (7 Cổng) & Khóa Thanh toán' },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -281,59 +501,110 @@ export const AdminProductionReadinessPage: React.FC = () => {
       </div>
 
       {activeTab === 'integrations' && (
-        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+        <div>
           {!readiness ? (
-            <div className="p-6 text-sm text-[#667085]">
+            <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-6 text-sm text-[#667085]">
               {loading
-                ? 'Đang tải danh sách tích hợp...'
-                : 'Chưa có dữ liệu chi tiết (cần đăng nhập bằng tài khoản quản trị viên để gọi /api/ops?action=readiness_summary).'}
+                ? 'Đang tải 12 thẻ cấu hình tích hợp...'
+                : 'Cần đăng nhập bằng tài khoản quản trị viên để tải chi tiết 12 thẻ tích hợp từ /api/ops?action=readiness_summary.'}
             </div>
           ) : (
-            <table className="w-full text-xs border-collapse min-w-[980px]">
-              <thead>
-                <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
-                  <th className="p-3">Tích hợp</th>
-                  <th className="p-3">Trạng thái</th>
-                  <th className="p-3">Biến môi trường (Chỉ tên biến)</th>
-                  <th className="p-3">Hướng dẫn &amp; Kết quả kiểm tra</th>
-                  <th className="p-3">Hành động còn lại của Chủ sở hữu</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
-                {readiness.integrations.map((item) => (
-                  <tr key={item.id} className="align-top">
-                    <td className="p-3">
-                      <p className="font-semibold text-[#101828] dark:text-white">{item.name}</p>
-                      <p className="text-[11px] text-[#667085] mt-0.5 uppercase">{item.category}</p>
-                      {item.commercialBlocker && (
-                        <p className="text-[11px] font-semibold text-[#D97706] mt-1">Chặn ra mắt thương mại</p>
-                      )}
-                    </td>
-                    <td className={`p-3 font-mono font-semibold whitespace-nowrap ${statusClass(item.status)}`}>
-                      {item.status}
-                    </td>
-                    <td className="p-3 font-mono text-[11px] text-[#081B33] dark:text-slate-200 max-w-[230px] break-words">
-                      {item.requiredEnvVars.length > 0 ? item.requiredEnvVars.join(', ') : '(Không yêu cầu biến môi trường)'}
-                    </td>
-                    <td className="p-3 text-[#475467] dark:text-slate-300 space-y-1 max-w-[300px]">
-                      <p>{item.instructions}</p>
-                      <p className="text-[11px] font-mono text-[#667085]">{item.verificationResult}</p>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              {readiness.integrations.map((item) => {
+                const impact = impactLabelVi(item.commercialImpact);
+                const probe = testResults[item.safeTestKey];
+                const isTesting = testingKey === item.safeTestKey;
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 flex flex-col gap-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#101828] dark:text-white">{item.name}</h3>
+                        <p className={`text-[11px] font-semibold mt-0.5 ${impact.className}`}>
+                          {impact.text} · <span className="uppercase text-[#667085] font-normal">{item.category}</span>
+                        </p>
+                      </div>
+                      <span
+                        className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border whitespace-nowrap ${statusClass(item.status)}`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#475467] dark:text-slate-300">{item.instructions}</p>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] bg-[#F8FAFC] dark:bg-slate-800/40 rounded-md p-3 border border-[#E4E7EC] dark:border-slate-800">
+                      <div>
+                        <p className="font-semibold text-[#344054] dark:text-slate-200 mb-1">Biến môi trường yêu cầu</p>
+                        <p className="font-mono text-[#081B33] dark:text-slate-300 break-words">
+                          {item.requiredEnvVars.length > 0 ? item.requiredEnvVars.join(', ') : '(Không yêu cầu)'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="font-semibold text-[#344054] dark:text-slate-200 mb-1">Biến còn thiếu (chỉ tên biến)</p>
+                        <p className={`font-mono break-words ${item.missingEnvVars.length > 0 ? 'text-[#B45309] dark:text-amber-400' : 'text-[#16A34A]'}`}>
+                          {item.missingEnvVars.length > 0 ? item.missingEnvVars.join(', ') : 'Đã khai báo đủ'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {item.stepsVi.length > 0 && (
+                      <div className="text-xs text-[#475467] dark:text-slate-300">
+                        <p className="font-semibold text-[#101828] dark:text-white mb-1">Các bước thiết lập:</p>
+                        <ol className="list-decimal list-inside space-y-0.5 text-[11px]">
+                          {item.stepsVi.map((step, idx) => (
+                            <li key={idx}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+
+                    <div className="text-[11px] text-[#667085] space-y-1 border-t border-[#E4E7EC] dark:border-slate-800 pt-2.5">
+                      <p>
+                        <span className="font-semibold text-[#344054] dark:text-slate-200">Hành động chủ sở hữu:</span>{' '}
+                        {item.ownerAction}
+                      </p>
+                      <p className="font-mono">
+                        Kết quả gần nhất: {item.verificationResult} · {formatTime(item.lastCheckedAt)}
+                      </p>
+                    </div>
+
+                    {probe && (
+                      <div
+                        className={`text-[11px] p-2.5 rounded-md border ${statusClass(probe.status)}`}
+                      >
+                        <p className="font-semibold font-mono">
+                          Safe Test: {probe.status} ({formatTime(probe.checkedAt)})
+                        </p>
+                        <p className="mt-0.5">{probe.message}</p>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 mt-auto">
                       <a
                         href={item.consoleUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#155EEF] hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#155EEF] hover:underline"
                       >
-                        Mở bảng điều khiển <ExternalLink className="w-3 h-3" />
+                        Mở bảng điều khiển <ExternalLink className="w-3.5 h-3.5" />
                       </a>
-                    </td>
-                    <td className="p-3 text-[#344054] dark:text-slate-300 max-w-[260px]">
-                      {item.ownerAction}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      <button
+                        type="button"
+                        onClick={() => void handleSafeTest(item.safeTestKey)}
+                        disabled={isTesting}
+                        className="px-3 py-1.5 rounded-md border border-[#D0D5DD] dark:border-slate-700 text-xs font-semibold text-[#344054] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800 disabled:opacity-60 inline-flex items-center gap-1.5"
+                      >
+                        <FlaskConical className={`w-3.5 h-3.5 ${isTesting ? 'animate-pulse text-[#155EEF]' : ''}`} />
+                        {isTesting ? 'Đang kiểm tra...' : 'Kiểm tra kết nối an toàn'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       )}
@@ -343,10 +614,10 @@ export const AdminProductionReadinessPage: React.FC = () => {
           <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
             <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
               <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-                Danh mục Mẫu Email Giao dịch ({emailMeta?.count ?? 0})
+                Danh mục Mẫu Email Giao dịch ({emailMeta?.count ?? 0}) — Ưu tiên Resend
               </h2>
               <p className="text-[11px] text-[#667085] mt-0.5">
-                Tất cả biến đầu vào đều được mã hóa HTML an toàn. Hệ thống thử lại tối đa {emailMeta?.maxRetryAttempts ?? 3} lần và không giả lập gửi thành công khi chưa có API key.
+                Tất cả biến đầu vào đều được mã hóa HTML an toàn. Hệ thống chống gửi trùng qua idempotencyKey (TTL 24 giờ), thử lại tối đa {emailMeta?.maxRetryAttempts ?? 3} lần và không giả lập gửi thành công khi chưa có API key.
               </p>
             </div>
             <table className="w-full text-xs border-collapse min-w-[780px]">
@@ -402,26 +673,63 @@ export const AdminProductionReadinessPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+
+          <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+            <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
+              <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
+                Nhật ký gửi Email gần nhất (Đã che địa chỉ người nhận)
+              </h2>
+            </div>
+            {emailLogs.length === 0 ? (
+              <div className="p-4 text-xs text-[#667085]">
+                Chưa có bản ghi gửi email nào trong phiên máy chủ hiện tại.
+              </div>
+            ) : (
+              <table className="w-full text-xs border-collapse min-w-[700px]">
+                <thead>
+                  <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
+                    <th className="p-3">Thời gian</th>
+                    <th className="p-3">Mẫu</th>
+                    <th className="p-3">Người nhận (che)</th>
+                    <th className="p-3">Trạng thái</th>
+                    <th className="p-3">Nhà cung cấp</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                  {emailLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td className="p-3 font-mono text-[11px]">{formatTime(log.createdAt)}</td>
+                      <td className="p-3 font-mono text-[11px] text-[#155EEF]">{log.templateKey}</td>
+                      <td className="p-3 font-mono text-[11px]">{log.recipientMasked}</td>
+                      <td className="p-3 font-mono text-[11px] font-semibold">{log.status}</td>
+                      <td className="p-3 text-[11px]">{log.provider}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       )}
 
       {activeTab === 'gates' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-              Cổng Nghiệm thu Thương mại (G16–G18)
-            </h2>
-            {(readiness?.gates ?? [
-              { gate: 'G16', title: 'Database Production Acceptance', status: 'BLOCKED_OWNER_ACTION' as const, blockerReason: 'Cần xác minh Firebase Admin SDK và deploy rules có phê duyệt.' },
-              { gate: 'G17', title: 'Live UAT & Domain Deployment', status: 'BLOCKED_OWNER_ACTION' as const, blockerReason: 'Cần chạy J01–J15 & A01–A15 trên URL triển khai thật.' },
-              { gate: 'G18', title: 'PayOS & Live Payment Acceptance', status: 'BLOCKED_OWNER_ACTION' as const, blockerReason: 'Cần hoàn tất KYC, cấu hình 4 biến PAYOS_* và phê duyệt mở cờ thanh toán.' },
-            ]).map((g) => (
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
+                7 Cổng Kiểm soát Ra mắt Thương mại
+              </h2>
+              <span className={`font-mono text-[11px] font-semibold ${isCommercialLocked ? 'text-[#D97706]' : 'text-[#16A34A]'}`}>
+                {isCommercialLocked ? 'LOCKED' : 'UNLOCKED'}
+              </span>
+            </div>
+            {gatesToDisplay.map((g) => (
               <div key={g.gate} className="border-t border-[#E4E7EC] dark:border-slate-800 pt-3 first:border-0 first:pt-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold text-sm text-[#101828] dark:text-white">
                     {g.gate} — {g.title}
                   </p>
-                  <span className={`font-mono text-[11px] font-semibold ${statusClass(g.status)}`}>
+                  <span className={`font-mono text-[11px] font-semibold whitespace-nowrap ${statusTextClass(g.status)}`}>
                     {g.status}
                   </span>
                 </div>
@@ -435,7 +743,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
               Khóa An toàn Thanh toán (Fail-Closed)
             </h2>
             <p className="text-xs text-[#667085]">
-              Tất cả cờ thanh toán thương mại giữ trạng thái tắt (false) cho tới khi hoàn tất G16–G18 và có phê duyệt của chủ sở hữu.
+              Tất cả 6 cờ thanh toán thương mại giữ trạng thái tắt (false) cho tới khi đủ 7 cổng nghiệm thu đạt VERIFIED và có phê duyệt rõ ràng của chủ sở hữu.
             </p>
             <div className="divide-y divide-[#E4E7EC] dark:divide-slate-800 text-xs">
               {Object.entries(

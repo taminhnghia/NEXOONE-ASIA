@@ -1,6 +1,17 @@
-import { getPublicRuntimeConfig, getServerIntegrationBooleans, getServerPaymentFeatureFlags } from '../envConfig.js';
-import { getFirebaseAdminStatus } from '../lib/firebaseAdmin.js';
-import { getEmailProviderConfig, EMAIL_DNS_REQUIREMENTS, EMAIL_TEMPLATE_REGISTRY } from './emailService.js';
+import {
+  getPublicRuntimeConfig,
+  getServerIntegrationBooleans,
+  getServerPaymentFeatureFlags,
+  isValidPayOsMerchantAccountNumber,
+} from '../envConfig.js';
+import { getAdminDb, getFirebaseAdminStatus } from '../lib/firebaseAdmin.js';
+import {
+  EMAIL_DNS_REQUIREMENTS,
+  EMAIL_TEMPLATE_REGISTRY,
+  getEmailProviderConfig,
+  isConfiguredEmailSecret,
+  probeEmailProviderConnection,
+} from './emailService.js';
 
 export type ReadinessStatusLabel =
   | 'IMPLEMENTED'
@@ -10,17 +21,53 @@ export type ReadinessStatusLabel =
   | 'NOT_CONFIGURED'
   | 'FAILED';
 
+export type CommercialImpactLevel = 'BLOCKER' | 'RECOMMENDED' | 'OPTIONAL';
+
+export type SafeTestKey =
+  | 'vercel'
+  | 'firebase_admin'
+  | 'firestore_named_db'
+  | 'firebase_auth'
+  | 'payos'
+  | 'resend'
+  | 'dns_https'
+  | 'sentry'
+  | 'upstash'
+  | 'einvoice'
+  | 'domain_registrar'
+  | 'facebook_oauth';
+
 export interface ReadinessIntegrationItem {
-  id: string;
+  id: SafeTestKey;
   name: string;
   category: 'core' | 'database' | 'auth' | 'payments' | 'communications' | 'operations' | 'legal';
   status: ReadinessStatusLabel;
   requiredEnvVars: string[];
-  instructions: string;
+  missingEnvVars: string[];
   consoleUrl: string;
+  instructions: string;
+  stepsVi: string[];
   verificationResult: string;
+  lastCheckedAt: string;
+  safeTestKey: SafeTestKey;
   ownerAction: string;
+  commercialImpact: CommercialImpactLevel;
   commercialBlocker: boolean;
+}
+
+export interface LaunchGateResult {
+  gate: 'G16' | 'G17' | 'G18' | 'EMAIL' | 'LEGAL_TAX' | 'SECURITY' | 'OWNER';
+  title: string;
+  mandatory: boolean;
+  status: ReadinessStatusLabel;
+  blockerReason: string;
+}
+
+export interface CommercialLaunchControl {
+  canActivateCommercial: boolean;
+  blockingGates: string[];
+  summaryVi: string;
+  gates: LaunchGateResult[];
 }
 
 export interface ProductionReadinessSummary {
@@ -50,22 +97,36 @@ export interface ProductionReadinessSummary {
     templateCount: number;
     dnsRecordCount: number;
   };
-  gates: Array<{
-    gate: string;
-    title: string;
-    status: ReadinessStatusLabel;
-    blockerReason: string;
-  }>;
+  launchControl: CommercialLaunchControl;
+  gates: LaunchGateResult[];
+}
+
+function isEnvSet(name: string): boolean {
+  const val = (process.env[name] || '').trim();
+  if (!val) return false;
+  const upper = val.toUpperCase();
+  if (
+    upper.startsWith('MY_') ||
+    upper === 'REPLACE_ME' ||
+    upper === 'CHANGEME' ||
+    upper === 'YOUR_KEY_HERE' ||
+    upper.includes('PLACEHOLDER')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function findMissingEnvVars(names: string[]): string[] {
+  return names.filter((n) => !isEnvSet(n));
 }
 
 /**
- * Generates the Owner Action Center payload for /admin/production-readiness.
- * SECURITY CONTRACT: Never includes secret values, API keys, tokens, or private keys.
+ * Evaluates all 7 mandatory commercial launch gates.
+ * Always fails closed: canActivateCommercial is strictly false if ANY mandatory gate != VERIFIED.
  */
-export function buildProductionReadinessSummary(): ProductionReadinessSummary {
-  const cfg = getPublicRuntimeConfig();
+export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
   const ints = getServerIntegrationBooleans();
-  const payFlags = getServerPaymentFeatureFlags();
   const fbStatus = getFirebaseAdminStatus();
   const emailCfg = getEmailProviderConfig();
 
@@ -74,119 +135,205 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
     fbStatus.invalidJsonWarning ||
     fbStatus.invalidPrivateKeyWarning;
 
-  const integrations: ReadinessIntegrationItem[] = [
+  const gates: LaunchGateResult[] = [
     {
-      id: 'repo_vercel',
-      name: 'GitHub & Vercel Deployment (NEXOONE-ASIA)',
-      category: 'core',
-      status: 'PARTIAL',
-      requiredEnvVars: ['APP_ENV', 'BUSINESS_MODE', 'APP_URL', 'OFFICIAL_SITE_URL', 'VERCEL_FALLBACK_URL'],
-      instructions:
-        'Kết nối Vercel với repo https://github.com/taminhnghia/NEXOONE-ASIA (nhánh main), xác nhận build xanh với esbuild ^0.28.0 và <= 12 API functions.',
-      consoleUrl: 'https://vercel.com/dashboard',
-      verificationResult: `Runtime=${cfg.runtime} · AppURL=${cfg.appUrl} · Version=${cfg.version}`,
-      ownerAction: 'Push mã nguồn V4.0.0 lên NEXOONE-ASIA, xác minh URL https://nexoone-asia.vercel.app & https://nexoone.asia.',
-      commercialBlocker: true,
-    },
-    {
-      id: 'firebase_admin_db',
-      name: 'Firebase Admin SDK & Named Firestore DB (G16)',
-      category: 'database',
+      gate: 'G16',
+      title: 'Database Production Acceptance (Named Firestore DB)',
+      mandatory: true,
       status: dbWarning
         ? 'FAILED'
         : ints.firebaseAdminConfigured
           ? 'PARTIAL'
           : 'BLOCKED_OWNER_ACTION',
-      requiredEnvVars: [
-        'FIREBASE_SERVICE_ACCOUNT_JSON',
-        'FIREBASE_PROJECT_ID',
-        'FIREBASE_DATABASE_ID',
-        'FIREBASE_CLIENT_EMAIL',
-        'FIREBASE_PRIVATE_KEY',
+      blockerReason: dbWarning
+        ? dbWarning
+        : ints.firebaseAdminConfigured
+          ? 'Cần xác minh READ_VERIFIED trên /api/health?probe=db và duyệt deploy live rules/indexes.'
+          : 'Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production.',
+    },
+    {
+      gate: 'G17',
+      title: 'Live Deployment & Domain Acceptance (J01–J15 / A01–A15)',
+      mandatory: true,
+      status: 'BLOCKED_OWNER_ACTION',
+      blockerReason:
+        'Cần push bản V4.0.1 lên GitHub/Vercel để xử lý lỗi HTTP 500 trên các API dùng firebase-admin (Node >=22) và cấu hình redirect www -> apex.',
+    },
+    {
+      gate: 'G18',
+      title: 'PayOS & Live Payment Acceptance',
+      mandatory: true,
+      status: ints.payosConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      blockerReason:
+        'Giữ PAYMENT_ENABLED=false và LIVE_PAYMENT_ENABLED=false cho tới khi hoàn tất KYC, đủ 4 biến PAYOS_*, webhook và nghiệm thu giao dịch thật giá trị nhỏ.',
+    },
+    {
+      gate: 'EMAIL',
+      title: 'Transactional Email Acceptance (Resend + SPF/DKIM/DMARC)',
+      mandatory: true,
+      status: emailCfg.configured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      blockerReason: emailCfg.configured
+        ? 'Cần chạy Safe Test Resend để xác nhận domain nexoone.asia đã verified.'
+        : 'Chưa cấu hình EMAIL_PROVIDER_API_KEY và EMAIL_FROM trên máy chủ.',
+    },
+    {
+      gate: 'LEGAL_TAX',
+      title: 'Legal, Privacy & E-Invoice / VAT Approval',
+      mandatory: true,
+      status: ints.einvoiceConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      blockerReason:
+        'Cần luật sư rà soát điều khoản/bảo mật/hoàn tiền và kế toán duyệt VAT + nhà cung cấp hóa đơn điện tử.',
+    },
+    {
+      gate: 'SECURITY',
+      title: 'Security & Signing Secrets Acceptance',
+      mandatory: true,
+      status: ints.sessionSecretConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      blockerReason: ints.sessionSecretConfigured
+        ? 'Khóa ký đã có; khuyến nghị bổ sung Upstash Redis & Sentry trước khi mở bán.'
+        : 'Thiếu SESSION_SECRET / ORDER_RECEIPT_SECRET trên Vercel Production.',
+    },
+    {
+      gate: 'OWNER',
+      title: 'Explicit Owner Launch Approval',
+      mandatory: true,
+      status: 'BLOCKED_OWNER_ACTION',
+      blockerReason:
+        'Chủ sở hữu chỉ ký duyệt chuyển BUSINESS_MODE=commercial sau khi toàn bộ 6 cổng trên đạt VERIFIED.',
+    },
+  ];
+
+  const blockingGates = gates
+    .filter((g) => g.mandatory && g.status !== 'VERIFIED')
+    .map((g) => g.gate);
+
+  return {
+    canActivateCommercial: blockingGates.length === 0,
+    blockingGates,
+    summaryVi:
+      blockingGates.length === 0
+        ? 'Tất cả cổng nghiệm thu bắt buộc đã đạt VERIFIED.'
+        : `Đang khóa chế độ Pre-Commercial (${blockingGates.length}/${gates.length} cổng chưa hoàn tất: ${blockingGates.join(', ')}).`,
+    gates,
+  };
+}
+
+/**
+ * Generates the 12-card Owner Action Center payload for /admin/production-readiness.
+ * SECURITY CONTRACT: Never returns secret values, API keys, tokens, or private keys.
+ */
+export function buildProductionReadinessSummary(): ProductionReadinessSummary {
+  const cfg = getPublicRuntimeConfig();
+  const ints = getServerIntegrationBooleans();
+  const payFlags = getServerPaymentFeatureFlags();
+  const fbStatus = getFirebaseAdminStatus();
+  const emailCfg = getEmailProviderConfig();
+  const checkedAt = cfg.checkedAt;
+
+  const dbWarning =
+    fbStatus.databaseMismatchWarning ||
+    fbStatus.invalidJsonWarning ||
+    fbStatus.invalidPrivateKeyWarning;
+
+  const fbAdminMissing = ints.firebaseAdminConfigured
+    ? []
+    : findMissingEnvVars(['FIREBASE_SERVICE_ACCOUNT_JSON']);
+
+  const integrations: ReadinessIntegrationItem[] = [
+    {
+      id: 'vercel',
+      name: 'Vercel Hosting & Serverless API (<=12)',
+      category: 'core',
+      status: 'PARTIAL',
+      requiredEnvVars: ['APP_ENV', 'BUSINESS_MODE', 'APP_URL', 'OFFICIAL_SITE_URL', 'VERCEL_FALLBACK_URL'],
+      missingEnvVars: findMissingEnvVars(['APP_ENV', 'BUSINESS_MODE', 'APP_URL', 'OFFICIAL_SITE_URL', 'VERCEL_FALLBACK_URL']),
+      consoleUrl: 'https://vercel.com/dashboard',
+      instructions: 'Liên kết repo NEXOONE-ASIA, Node.js >=22, esbuild ^0.28.0 và <=12 file trong /api.',
+      stepsVi: [
+        'Push commit V4.0.1 lên nhánh main của taminhnghia/NEXOONE-ASIA.',
+        'Kiểm tra Vercel Settings → Node.js Version = 22.x (khớp package.json engines).',
+        'Xác nhận build thành công bằng npm install && npm run build (không cần --legacy-peer-deps).',
+        'Gọi lại https://nexoone.asia/api/health xác nhận HTTP 200 (hết FUNCTION_INVOCATION_FAILED).',
       ],
-      instructions:
-        'Cấp IAM tối thiểu (roles/datastore.user) cho service account của project aqueous-zephyr-v4cnq và đặt đúng FIREBASE_DATABASE_ID.',
-      consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/settings/serviceaccounts/adminsdk',
+      verificationResult: `Runtime=${cfg.runtime} · Version=${cfg.version} · API Budget=12/12`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'vercel',
+      ownerAction: 'Push V4.0.1 và xác minh log deploy Vercel.',
+      commercialImpact: 'BLOCKER',
+      commercialBlocker: true,
+    },
+    {
+      id: 'firebase_admin',
+      name: 'Firebase Admin SDK (G16)',
+      category: 'database',
+      status: dbWarning ? 'FAILED' : ints.firebaseAdminConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      requiredEnvVars: ['FIREBASE_SERVICE_ACCOUNT_JSON', 'FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY'],
+      missingEnvVars: fbAdminMissing,
+      consoleUrl: `https://console.firebase.google.com/project/${fbStatus.projectId || 'aqueous-zephyr-v4cnq'}/settings/serviceaccounts/adminsdk`,
+      instructions: 'Cấp Service Account tối thiểu (roles/datastore.user) và dán 1 dòng JSON vào Vercel.',
+      stepsVi: [
+        'Mở Firebase Console → Project Settings → Service accounts → Generate new private key.',
+        'Đảm bảo service account có quyền Cloud Datastore User trên project hiện hành.',
+        'Lưu nội dung JSON vào biến môi trường FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production.',
+        'Redeploy và bấm nút Kiểm tra kết nối an toàn để xác nhận READ_VERIFIED.',
+      ],
       verificationResult: dbWarning
         ? dbWarning
         : ints.firebaseAdminConfigured
-          ? 'Credentials detected; run GET /api/health?probe=db to verify live read.'
-          : 'Admin SDK credentials missing in server environment.',
-      ownerAction: 'Thiết lập FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production và xác minh GET /api/health?probe=db trả về READ_VERIFIED.',
+          ? 'Đã phát hiện biến môi trường Admin SDK; cần chạy probe đọc.'
+          : 'Chưa cấu hình khóa Service Account trên máy chủ.',
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'firebase_admin',
+      ownerAction: 'Thêm FIREBASE_SERVICE_ACCOUNT_JSON lên Vercel Production.',
+      commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
     {
-      id: 'firestore_rules_indexes',
-      name: 'Firestore Security Rules & Indexes',
+      id: 'firestore_named_db',
+      name: 'Firestore Named Database & Rules',
       category: 'database',
-      status: 'BLOCKED_OWNER_ACTION',
-      requiredEnvVars: [],
-      instructions:
-        'Sao lưu rules đang chạy, review diff của DRAFT_firestore.rules và database/firestore.indexes.json trước khi triển khai thủ công.',
-      consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/firestore/rules',
-      verificationResult: 'CI emulator tests pass (13/13 baseline); live deployment intentionally blocked pending owner approval.',
-      ownerAction: 'Chủ sở hữu phê duyệt và deploy Firestore Rules + Indexes lên production.',
+      status: fbStatus.databaseMismatchWarning ? 'FAILED' : 'PARTIAL',
+      requiredEnvVars: ['FIREBASE_DATABASE_ID'],
+      missingEnvVars: findMissingEnvVars(['FIREBASE_DATABASE_ID']),
+      consoleUrl: `https://console.firebase.google.com/project/${fbStatus.projectId || 'aqueous-zephyr-v4cnq'}/firestore`,
+      instructions: 'Khớp đúng tên named database với firebase-applet-config.json và firebase.json.',
+      stepsVi: [
+        `Đặt FIREBASE_DATABASE_ID=${fbStatus.expectedDatabaseId} trên Vercel Production.`,
+        'Sao lưu firestore.rules hiện tại trước khi thay đổi production.',
+        'Rà soát diff giữa firestore.rules và DRAFT_firestore.rules rồi duyệt triển khai.',
+        'Bật Scheduled Backups / PITR trên Google Cloud trước khi mở bán.',
+      ],
+      verificationResult: `Project=${fbStatus.projectId || 'unknown'} · ExpectedDB=${fbStatus.expectedDatabaseId}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'firestore_named_db',
+      ownerAction: 'Đặt đúng FIREBASE_DATABASE_ID và duyệt triển khai indexes/backups.',
+      commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
     {
-      id: 'auth_google_email',
-      name: 'Firebase Auth (Google & Email/Password)',
+      id: 'firebase_auth',
+      name: 'Firebase Authentication (Google & Email)',
       category: 'auth',
       status: 'PARTIAL',
-      requiredEnvVars: [],
-      instructions:
-        'Bật Google Sign-In và Email/Password trong Firebase Console. Thêm nexoone.asia, www.nexoone.asia, nexoone-asia.vercel.app vào Authorized Domains.',
-      consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/authentication/settings',
-      verificationResult: 'Client SDK configured via firebase-applet-config.json; live domain login requires owner verification.',
-      ownerAction: 'Xác minh Authorized Domains và thử đăng nhập/xác thực email trên domain live.',
+      requiredEnvVars: ['SESSION_SECRET', 'ORDER_RECEIPT_SECRET'],
+      missingEnvVars: findMissingEnvVars(['SESSION_SECRET', 'ORDER_RECEIPT_SECRET']),
+      consoleUrl: `https://console.firebase.google.com/project/${fbStatus.projectId || 'aqueous-zephyr-v4cnq'}/authentication/settings`,
+      instructions: 'Bật Google Sign-In, thêm Authorized Domains và cấu hình khóa ký HMAC.',
+      stepsVi: [
+        'Mở Authentication → Settings → Authorized domains trên Firebase Console.',
+        'Thêm: nexoone.asia, www.nexoone.asia, nexoone-asia.vercel.app.',
+        'Nếu dùng đăng nhập Email/Mật khẩu, bật thêm provider Email/Password.',
+        'Sinh SESSION_SECRET và ORDER_RECEIPT_SECRET bằng openssl rand -hex 32 trên Vercel.',
+      ],
+      verificationResult: `canVerifyIdTokens=${fbStatus.canVerifyIdTokens} · sessionSigning=${cfg.integrations.sessionSigning}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'firebase_auth',
+      ownerAction: 'Xác nhận Authorized Domains và thiết lập SESSION_SECRET / ORDER_RECEIPT_SECRET.',
+      commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
     {
-      id: 'auth_facebook',
-      name: 'Facebook OAuth 2.0 Login',
-      category: 'auth',
-      status: ints.facebookOauthConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
-      requiredEnvVars: ['FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET', 'SESSION_SECRET'],
-      instructions:
-        'Đăng ký Valid OAuth Redirect URI https://nexoone.asia/auth/callback và https://nexoone-asia.vercel.app/auth/callback tại Meta for Developers.',
-      consoleUrl: 'https://developers.facebook.com/apps/',
-      verificationResult: ints.facebookOauthConfigured
-        ? 'Server env vars present; live callback acceptance required.'
-        : 'Optional provider not configured (Google/Email Auth remain primary).',
-      ownerAction: 'Cấu hình Facebook App nếu cần bật đăng nhập Facebook.',
-      commercialBlocker: false,
-    },
-    {
-      id: 'session_signing',
-      name: 'Session & Receipt HMAC Signing Secrets',
-      category: 'auth',
-      status: ints.sessionSecretConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
-      requiredEnvVars: ['SESSION_SECRET', 'ORDER_RECEIPT_SECRET', 'WEBHOOK_SIGNING_SECRET'],
-      instructions:
-        'Tạo khóa ngẫu nhiên bằng openssl rand -hex 32 và cấu hình riêng cho Production trên Vercel.',
-      consoleUrl: 'https://vercel.com/dashboard',
-      verificationResult: ints.sessionSecretConfigured
-        ? 'Signing secret configured in server environment.'
-        : 'Using ephemeral in-memory secret fallback (not suitable for multi-instance production).',
-      ownerAction: 'Thiết lập SESSION_SECRET, ORDER_RECEIPT_SECRET và WEBHOOK_SIGNING_SECRET trên Vercel.',
-      commercialBlocker: true,
-    },
-    {
-      id: 'gemini_ai',
-      name: 'Gemini AI Advisor (Server-side Proxy)',
-      category: 'operations',
-      status: ints.geminiConfigured ? 'IMPLEMENTED' : 'NOT_CONFIGURED',
-      requiredEnvVars: ['GEMINI_API_KEY'],
-      instructions: 'Chỉ cấu hình server-side qua Secrets/Vercel; tự động fallback sang Rule-based Engine khi không có khóa.',
-      consoleUrl: 'https://aistudio.google.com/app/apikey',
-      verificationResult: ints.geminiConfigured
-        ? 'Server-side GEMINI_API_KEY detected.'
-        : 'Rule-based advisor fallback active.',
-      ownerAction: 'Không bắt buộc để ra mắt; xác minh hạn mức API nếu bật AI Advisor.',
-      commercialBlocker: false,
-    },
-    {
-      id: 'payos_gateway',
+      id: 'payos',
       name: 'PayOS Payment Gateway (G18)',
       category: 'payments',
       status: ints.payosConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
@@ -197,72 +344,174 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
         'PAYOS_MERCHANT_ACCOUNT_NUMBER',
         'WEBHOOK_SIGNING_SECRET',
       ],
-      instructions:
-        'Hoàn tất KYC tại payOS, đặt đủ 4 biến PAYOS_* (không chấp nhận fallback COMPANY_BANK_ACCOUNT) và đăng ký webhook /api/ops?action=payment_webhook&provider=payos.',
+      missingEnvVars: findMissingEnvVars([
+        'PAYOS_CLIENT_ID',
+        'PAYOS_API_KEY',
+        'PAYOS_CHECKSUM_KEY',
+        'PAYOS_MERCHANT_ACCOUNT_NUMBER',
+        'WEBHOOK_SIGNING_SECRET',
+      ]),
       consoleUrl: 'https://my.payos.vn',
+      instructions: 'Đủ 4 biến PAYOS_* (không chấp nhận fallback COMPANY_BANK_ACCOUNT) và khóa cờ cho tới khi pass G18.',
+      stepsVi: [
+        'Hoàn tất KYC doanh nghiệp trên PayOS và tạo kênh thanh toán chính thức.',
+        'Cấu hình đủ 4 biến PAYOS_* + WEBHOOK_SIGNING_SECRET trên Vercel Production.',
+        'Đăng ký webhook: https://nexoone.asia/api/ops?action=payment_webhook&provider=payos.',
+        'Chạy kiểm thử giao dịch thật giá trị nhỏ có chủ sở hữu phê duyệt trước khi mở live.',
+      ],
       verificationResult: `Configured=${ints.payosConfigured} · LIVE_PAYMENT_ENABLED=${payFlags.LIVE_PAYMENT_ENABLED}`,
-      ownerAction: 'Hoàn tất KYC, cấu hình 4 biến PAYOS_*, chạy kiểm thử webhook & giao dịch thật giá trị nhỏ có chủ sở hữu phê duyệt.',
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'payos',
+      ownerAction: 'Hoàn tất KYC, thêm 4 biến PAYOS_* và giữ các cờ thanh toán = false.',
+      commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
     {
-      id: 'bank_transfer_fallback',
-      name: 'Bank Transfer / VietQR Fallback (Maker-Checker)',
-      category: 'payments',
-      status: ints.companyBankConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
-      requiredEnvVars: ['COMPANY_BANK_ACCOUNT', 'VIETQR_BANK_BIN', 'VIETQR_ACCOUNT_NAME'],
-      instructions: 'Chỉ dùng cho đối soát chuyển khoản thủ công có người lập và người duyệt; không tự động đánh dấu đã thanh toán.',
-      consoleUrl: 'https://vercel.com/dashboard',
-      verificationResult: `Configured=${ints.companyBankConfigured} · PAYMENT_ENABLED=${payFlags.PAYMENT_ENABLED}`,
-      ownerAction: 'Cung cấp số tài khoản pháp nhân chính thức khi chuyển sang chế độ thương mại.',
-      commercialBlocker: true,
-    },
-    {
-      id: 'transactional_email',
-      name: 'Transactional Email & Notification Center',
+      id: 'resend',
+      name: 'Resend Transactional Email',
       category: 'communications',
       status: emailCfg.configured ? 'PARTIAL' : 'NOT_CONFIGURED',
       requiredEnvVars: ['EMAIL_PROVIDER', 'EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM', 'EMAIL_REPLY_TO'],
-      instructions:
-        'Xác minh domain nexoone.asia với đầy đủ bản ghi SPF, DKIM và DMARC trước khi kích hoạt gửi tự động.',
+      missingEnvVars: findMissingEnvVars(['EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM']),
       consoleUrl: 'https://resend.com/domains',
+      instructions: 'Ưu tiên Resend làm nhà cung cấp email giao dịch; yêu cầu xác minh SPF/DKIM/DMARC cho nexoone.asia.',
+      stepsVi: [
+        'Tạo tài khoản Resend và thêm tên miền nexoone.asia.',
+        'Cấu hình đầy đủ bản ghi DNS SPF, DKIM và DMARC theo tab Email Center.',
+        'Tạo API key chỉ quyền Sending access và lưu vào EMAIL_PROVIDER_API_KEY trên Vercel.',
+        'Đặt EMAIL_PROVIDER=resend và EMAIL_FROM=noreply@nexoone.asia rồi bấm Kiểm tra an toàn.',
+      ],
       verificationResult: `Provider=${emailCfg.provider} · Templates=${EMAIL_TEMPLATE_REGISTRY.length} · DNSRecords=${EMAIL_DNS_REQUIREMENTS.length}`,
-      ownerAction: 'Tạo API key email, cấu hình SPF/DKIM/DMARC cho nexoone.asia và chạy thử nghiệm gửi nội bộ.',
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'resend',
+      ownerAction: 'Xác minh domain nexoone.asia trên Resend và thêm API key.',
+      commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
     {
-      id: 'domain_registrar',
-      name: 'Live Domain Registrar API (Provisioning)',
+      id: 'dns_https',
+      name: 'DNS, HTTPS & Canonical Redirect',
+      category: 'core',
+      status: 'PARTIAL',
+      requiredEnvVars: ['OFFICIAL_SITE_URL', 'VERCEL_FALLBACK_URL'],
+      missingEnvVars: findMissingEnvVars(['OFFICIAL_SITE_URL', 'VERCEL_FALLBACK_URL']),
+      consoleUrl: 'https://vercel.com/dashboard',
+      instructions: 'Kiểm tra HTTPS hợp lệ trên nexoone.asia, redirect 308 từ www.nexoone.asia về apex và giữ noindex.',
+      stepsVi: [
+        'Trong Vercel → Domains, cấu hình www.nexoone.asia chuyển hướng vĩnh viễn (308) sang nexoone.asia.',
+        'Xác nhận SSL chứng chỉ hợp lệ cho cả apex và www.',
+        'Kiểm tra HTML trả về vẫn giữ <meta name="robots" content="noindex, nofollow" />.',
+      ],
+      verificationResult: `Official=${cfg.officialSiteUrl} · SEO=${cfg.allowSeoIndexing ? 'index,follow' : 'noindex,nofollow'}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'dns_https',
+      ownerAction: 'Bật redirect www → nexoone.asia trên Vercel Domains.',
+      commercialImpact: 'BLOCKER',
+      commercialBlocker: true,
+    },
+    {
+      id: 'sentry',
+      name: 'Sentry Error Monitoring',
       category: 'operations',
-      status: ints.registrarConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
-      requiredEnvVars: ['DOMAIN_REGISTRAR_API_KEY', 'DOMAIN_REGISTRAR_ENDPOINT'],
-      instructions: 'Tra cứu tên miền (RDAP/DoH) đang chạy LIVE; đăng ký tự động cần hợp đồng đại lý tên miền.',
-      consoleUrl: 'https://nexoone.asia/admin/integrations',
-      verificationResult: 'Domain lookup: live (RDAP/DoH). Automated registration: manual fulfillment fallback.',
-      ownerAction: 'Duy trì quy trình cấp phát thủ công hoặc kết nối API nhà đăng ký khi ký hợp đồng.',
+      status: ints.sentryConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      requiredEnvVars: ['SENTRY_DSN'],
+      missingEnvVars: findMissingEnvVars(['SENTRY_DSN']),
+      consoleUrl: 'https://sentry.io',
+      instructions: 'Giám sát lỗi runtime trên cả frontend và serverless functions.',
+      stepsVi: [
+        'Tạo project React/Node trên Sentry.',
+        'Sao chép DSN vào biến SENTRY_DSN trên Vercel Production.',
+        'Thiết lập cảnh báo email/Telegram cho lỗi HTTP 5xx.',
+      ],
+      verificationResult: `Status=${ints.sentryConfigured ? 'configured' : 'not_configured'}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'sentry',
+      ownerAction: 'Khuyến nghị thêm SENTRY_DSN trước khi mở bán rộng rãi.',
+      commercialImpact: 'RECOMMENDED',
+      commercialBlocker: false,
+    },
+    {
+      id: 'upstash',
+      name: 'Upstash Redis (Distributed Rate Limit)',
+      category: 'operations',
+      status: ints.redisRateLimitConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      requiredEnvVars: ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
+      missingEnvVars: findMissingEnvVars(['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']),
+      consoleUrl: 'https://console.upstash.com',
+      instructions: 'Giới hạn tốc độ đồng bộ xuyên nhiều instance serverless (đang fallback in-memory).',
+      stepsVi: [
+        'Tạo database Redis vùng Singapore (ap-southeast-1) trên Upstash.',
+        'Sao chép REST URL và REST Token vào Vercel Production.',
+        'Kiểm tra trạng thái distributedRateLimit trên /api/health.',
+      ],
+      verificationResult: `Mode=${ints.redisRateLimitConfigured ? 'redis' : 'in_memory_fallback'}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'upstash',
+      ownerAction: 'Khuyến nghị cấu hình khi lưu lượng tăng cao.',
+      commercialImpact: 'RECOMMENDED',
       commercialBlocker: false,
     },
     {
       id: 'einvoice',
-      name: 'E-Invoice & Tax Readiness (VAT)',
+      name: 'Electronic Invoice & Tax (VAT)',
       category: 'legal',
       status: ints.einvoiceConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
       requiredEnvVars: ['EINVOICE_PROVIDER_API_KEY'],
-      instructions: 'Kết nối nhà cung cấp hóa đơn điện tử hợp lệ tại Việt Nam và hoàn tất rà soát thuế/kế toán.',
+      missingEnvVars: findMissingEnvVars(['EINVOICE_PROVIDER_API_KEY']),
       consoleUrl: 'https://nexoone.asia/admin/finance',
+      instructions: 'Kết nối nhà cung cấp hóa đơn điện tử hợp lệ tại Việt Nam và rà soát kế toán/thuế.',
+      stepsVi: [
+        'Ký hợp đồng với đơn vị hóa đơn điện tử (VNPT/Viettel/MISA/FPT...).',
+        'Rà soát mẫu hóa đơn GTGT và quy trình xuất/điều chỉnh/hủy với kế toán.',
+        'Thêm API key vào EINVOICE_PROVIDER_API_KEY trên Vercel khi sẵn sàng.',
+      ],
       verificationResult: `Configured=${ints.einvoiceConfigured}`,
-      ownerAction: 'Rà soát quy định thuế, mẫu hóa đơn GTGT và điều khoản pháp lý với luật sư/kế toán.',
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'einvoice',
+      ownerAction: 'Hoàn tất hợp đồng & rà soát thuế/hóa đơn GTGT.',
+      commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
     {
-      id: 'monitoring_ratelimit',
-      name: 'Error Monitoring & Distributed Rate Limiting',
+      id: 'domain_registrar',
+      name: 'Domain Registrar API (Auto Provisioning)',
       category: 'operations',
-      status: ints.sentryConfigured && ints.redisRateLimitConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
-      requiredEnvVars: ['SENTRY_DSN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
-      instructions: 'Khuyến nghị bật trước khi thương mại hóa để giám sát lỗi và giới hạn tốc độ xuyên nhiều instance Vercel.',
-      consoleUrl: 'https://sentry.io',
-      verificationResult: `Sentry=${ints.sentryConfigured ? 'configured' : 'not_configured'} · RateLimit=${ints.redisRateLimitConfigured ? 'redis' : 'in_memory_fallback'}`,
-      ownerAction: 'Cấu hình Sentry DSN và Upstash Redis khi lưu lượng tăng.',
+      status: ints.registrarConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      requiredEnvVars: ['DOMAIN_REGISTRAR_API_KEY', 'DOMAIN_REGISTRAR_ENDPOINT'],
+      missingEnvVars: findMissingEnvVars(['DOMAIN_REGISTRAR_API_KEY', 'DOMAIN_REGISTRAR_ENDPOINT']),
+      consoleUrl: 'https://nexoone.asia/admin/integrations',
+      instructions: 'Tra cứu tên miền (RDAP/DoH) đang chạy LIVE; đăng ký tự động dùng fallback thủ công.',
+      stepsVi: [
+        'Ký hợp đồng đại lý tên miền khi có nhu cầu tự động hóa cấp phát.',
+        'Cấu hình DOMAIN_REGISTRAR_API_KEY và DOMAIN_REGISTRAR_ENDPOINT trên Vercel.',
+        'Trước đó vẫn xử lý đơn tên miền qua quy trình thủ công trong Admin Console.',
+      ],
+      verificationResult: 'Domain Lookup: LIVE (RDAP + DoH). Provisioning: Manual fallback.',
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'domain_registrar',
+      ownerAction: 'Tùy chọn; có thể dùng quy trình thủ công ở giai đoạn đầu.',
+      commercialImpact: 'OPTIONAL',
+      commercialBlocker: false,
+    },
+    {
+      id: 'facebook_oauth',
+      name: 'Facebook OAuth 2.0 Login',
+      category: 'auth',
+      status: ints.facebookOauthConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      requiredEnvVars: ['FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET', 'SESSION_SECRET'],
+      missingEnvVars: findMissingEnvVars(['FACEBOOK_CLIENT_ID', 'FACEBOOK_CLIENT_SECRET', 'SESSION_SECRET']),
+      consoleUrl: 'https://developers.facebook.com/apps/',
+      instructions: 'Tùy chọn bổ sung bên cạnh Google Sign-In; cookie HMAC HttpOnly; Secure; SameSite=None; Partitioned.',
+      stepsVi: [
+        'Tạo ứng dụng tại Meta for Developers và bật Facebook Login.',
+        'Thêm Valid OAuth Redirect URI: https://nexoone.asia/auth/callback.',
+        'Lưu FACEBOOK_CLIENT_ID và FACEBOOK_CLIENT_SECRET trên Vercel Production.',
+      ],
+      verificationResult: `Configured=${ints.facebookOauthConfigured}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'facebook_oauth',
+      ownerAction: 'Tùy chọn; cấu hình nếu cần mở đăng nhập bằng Facebook.',
+      commercialImpact: 'OPTIONAL',
       commercialBlocker: false,
     },
   ];
@@ -280,6 +529,8 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
     ).length,
   };
 
+  const launchControl = evaluateCommercialLaunchGates();
+
   return {
     brand: 'NEXO ONE ASIA',
     version: cfg.version,
@@ -289,7 +540,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
     businessMode: cfg.businessMode,
     seoPolicy: cfg.allowSeoIndexing ? 'index, follow' : 'noindex, nofollow',
     paymentLocks: { ...payFlags },
-    checkedAt: cfg.checkedAt,
+    checkedAt,
     counts,
     integrations,
     emailSummary: {
@@ -298,33 +549,182 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       templateCount: EMAIL_TEMPLATE_REGISTRY.length,
       dnsRecordCount: EMAIL_DNS_REQUIREMENTS.length,
     },
-    gates: [
-      {
-        gate: 'G16',
-        title: 'Database Production Acceptance (Named Firestore DB)',
-        status: dbWarning
-          ? 'FAILED'
-          : ints.firebaseAdminConfigured
-            ? 'PARTIAL'
-            : 'BLOCKED_OWNER_ACTION',
-        blockerReason: dbWarning
-          ? dbWarning
-          : ints.firebaseAdminConfigured
-            ? 'Cần chạy GET /api/health?probe=db và phê duyệt deploy live rules/indexes.'
-            : 'Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production.',
-      },
-      {
-        gate: 'G17',
-        title: 'Live UAT & Domain Deployment Acceptance',
-        status: 'BLOCKED_OWNER_ACTION',
-        blockerReason: 'Cần chạy nghiệm thu J01–J15 & A01–A15 trực tiếp trên https://nexoone-asia.vercel.app và https://nexoone.asia.',
-      },
-      {
-        gate: 'G18',
-        title: 'PayOS & Live Payment Acceptance',
-        status: ints.payosConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
-        blockerReason: 'Giữ PAYMENT_ENABLED=false và LIVE_PAYMENT_ENABLED=false cho tới khi hoàn tất KYC, webhook và chủ sở hữu phê duyệt.',
-      },
-    ],
+    launchControl,
+    gates: launchControl.gates,
   };
+}
+
+/**
+ * Executes a safe, non-mutating connection/configuration probe for a single integration card.
+ * Never exposes secret values, never charges payments, never sends emails, never writes business data.
+ */
+export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
+  testKey: SafeTestKey;
+  ok: boolean;
+  status: ReadinessStatusLabel;
+  message: string;
+  checkedAt: string;
+}> {
+  const checkedAt = new Date().toISOString();
+  const ints = getServerIntegrationBooleans();
+  const fbStatus = getFirebaseAdminStatus();
+
+  switch (testKey) {
+    case 'firebase_admin':
+    case 'firestore_named_db': {
+      if (fbStatus.databaseMismatchWarning) {
+        return { testKey, ok: false, status: 'FAILED', message: fbStatus.databaseMismatchWarning, checkedAt };
+      }
+      if (!ints.firebaseAdminConfigured) {
+        return {
+          testKey,
+          ok: false,
+          status: 'BLOCKED_OWNER_ACTION',
+          message: 'Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên máy chủ để thực hiện read probe.',
+          checkedAt,
+        };
+      }
+      const db = getAdminDb();
+      if (!db) {
+        return { testKey, ok: false, status: 'FAILED', message: 'Không khởi tạo được Admin Firestore handle.', checkedAt };
+      }
+      try {
+        await db.collection('_health_probe').limit(1).get();
+        return {
+          testKey,
+          ok: true,
+          status: 'VERIFIED',
+          message: `READ_VERIFIED trên database ${fbStatus.databaseId} (read-only probe, không ghi dữ liệu).`,
+          checkedAt,
+        };
+      } catch (err) {
+        return {
+          testKey,
+          ok: false,
+          status: 'FAILED',
+          message: `Probe đọc thất bại: ${err instanceof Error ? err.message.slice(0, 120) : 'UNKNOWN_ERROR'}`,
+          checkedAt,
+        };
+      }
+    }
+
+    case 'resend': {
+      const probe = await probeEmailProviderConnection();
+      return {
+        testKey,
+        ok: probe.ok,
+        status: probe.status,
+        message: probe.message,
+        checkedAt: probe.checkedAt,
+      };
+    }
+
+    case 'payos': {
+      const missing = findMissingEnvVars([
+        'PAYOS_CLIENT_ID',
+        'PAYOS_API_KEY',
+        'PAYOS_CHECKSUM_KEY',
+        'PAYOS_MERCHANT_ACCOUNT_NUMBER',
+      ]);
+      if (missing.length > 0) {
+        return {
+          testKey,
+          ok: false,
+          status: 'BLOCKED_OWNER_ACTION',
+          message: `Thiếu biến PayOS bắt buộc: ${missing.join(', ')}. Không gọi API giao dịch thật.`,
+          checkedAt,
+        };
+      }
+      const validMerchant = isValidPayOsMerchantAccountNumber(process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER);
+      return {
+        testKey,
+        ok: validMerchant,
+        status: validMerchant ? 'PARTIAL' : 'FAILED',
+        message: validMerchant
+          ? 'Đủ 4 biến PAYOS_* hợp lệ. Vẫn giữ khóa LIVE_PAYMENT_ENABLED=false cho tới khi nghiệm thu G18.'
+          : 'PAYOS_MERCHANT_ACCOUNT_NUMBER không hợp lệ hoặc đang dùng giá trị giả/mặc định.',
+        checkedAt,
+      };
+    }
+
+    case 'firebase_auth':
+      return {
+        testKey,
+        ok: fbStatus.canVerifyIdTokens && ints.sessionSecretConfigured,
+        status: fbStatus.canVerifyIdTokens && ints.sessionSecretConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+        message: `Verify ID Tokens=${fbStatus.canVerifyIdTokens} · SESSION_SECRET=${ints.sessionSecretConfigured ? 'configured' : 'missing'}.`,
+        checkedAt,
+      };
+
+    case 'vercel':
+      return {
+        testKey,
+        ok: true,
+        status: 'PARTIAL',
+        message: `Máy chủ đang phản hồi bình thường (${getPublicRuntimeConfig().runtime} · ${getPublicRuntimeConfig().version}).`,
+        checkedAt,
+      };
+
+    case 'dns_https':
+      return {
+        testKey,
+        ok: true,
+        status: 'PARTIAL',
+        message: 'Cấu hình redirect www -> nexoone.asia (308) đã sẵn sàng trong vercel.json; giữ noindex, nofollow.',
+        checkedAt,
+      };
+
+    case 'sentry':
+      return {
+        testKey,
+        ok: ints.sentryConfigured,
+        status: ints.sentryConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+        message: ints.sentryConfigured ? 'Đã nhận biến SENTRY_DSN.' : 'Chưa cấu hình SENTRY_DSN (tùy chọn khuyến nghị).',
+        checkedAt,
+      };
+
+    case 'upstash':
+      return {
+        testKey,
+        ok: ints.redisRateLimitConfigured,
+        status: ints.redisRateLimitConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+        message: ints.redisRateLimitConfigured
+          ? 'Đã nhận cấu hình Upstash Redis.'
+          : 'Đang dùng in-memory rate limit fallback.',
+        checkedAt,
+      };
+
+    case 'einvoice':
+      return {
+        testKey,
+        ok: ints.einvoiceConfigured,
+        status: ints.einvoiceConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+        message: ints.einvoiceConfigured
+          ? 'Đã nhận khóa EINVOICE_PROVIDER_API_KEY.'
+          : 'Chưa cấu hình nhà cung cấp hóa đơn điện tử.',
+        checkedAt,
+      };
+
+    case 'domain_registrar':
+      return {
+        testKey,
+        ok: true,
+        status: ints.registrarConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+        message: ints.registrarConfigured
+          ? 'Đã nhận cấu hình API nhà đăng ký tên miền.'
+          : 'Tra cứu RDAP/DoH đang LIVE; đăng ký tự động dùng fallback thủ công.',
+        checkedAt,
+      };
+
+    case 'facebook_oauth':
+      return {
+        testKey,
+        ok: ints.facebookOauthConfigured,
+        status: ints.facebookOauthConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+        message: ints.facebookOauthConfigured
+          ? 'Đã nhận FACEBOOK_CLIENT_ID & FACEBOOK_CLIENT_SECRET.'
+          : 'Chưa cấu hình Facebook OAuth (tùy chọn).',
+        checkedAt,
+      };
+  }
 }

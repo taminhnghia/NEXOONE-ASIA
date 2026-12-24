@@ -9,6 +9,14 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.nexoone.asia" }],
+      "destination": "https://nexoone.asia/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     { "source": "/api/auth/facebook/status", "destination": "/api/auth/facebook?action=status" },
     { "source": "/api/auth/facebook/url", "destination": "/api/auth/facebook?action=url" },
