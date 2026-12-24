@@ -148,5 +148,16 @@ service cloud.firestore {
         request.resource.data.grantedAt == request.time;
       allow delete: if isSuperAdmin();
     }
+
+    // 5. Server-only protection, scheduler & webhook collections (strictly Admin SDK only)
+    match /protectionRateLimits/{docId} { allow read, write: if false; }
+    match /protectionLocks/{docId} { allow read, write: if false; }
+    match /protectionIdempotency/{docId} { allow read, write: if false; }
+    match /protectionLeases/{docId} { allow read, write: if false; }
+    match /protectionDedup/{docId} { allow read, write: if false; }
+    match /schedulerLocks/{docId} { allow read, write: if false; }
+    match /schedulerRuns/{docId} { allow read, write: if false; }
+    match /emailWebhookEvents/{docId} { allow read, write: if false; }
+    match /emailThreads/{docId} { allow read, write: if false; }
   }
 }

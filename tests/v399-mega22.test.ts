@@ -55,7 +55,7 @@ describe('Mega 22 (V3.9.9) — Final Release Candidate Diagnostics, CI & Freeze 
       } as unknown as Parameters<typeof healthHandler>[1]
     );
     expect(statusCode).toBe(200);
-    expect(body.version).toBe('V5.1.0');
+    expect(body.version).toBe('V5.2.0');
     expect(body.databaseState).toBe('DATABASE_MISMATCH');
     expect((body.databaseMeta as Record<string, unknown>).writeVerified).toBe(false);
   });
@@ -84,9 +84,9 @@ describe('Mega 22 (V3.9.9) — Final Release Candidate Diagnostics, CI & Freeze 
   });
 
   it('preserves V3.9.9 development freeze, safety locks, noindex/nofollow, clean assets & API <= 12', () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V5.1.0');
-    expect(CLIENT_ENV.version).toBe('V5.1.0');
-    expect(getPublicRuntimeConfig().version).toBe('V5.1.0');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V5.2.0');
+    expect(CLIENT_ENV.version).toBe('V5.2.0');
+    expect(getPublicRuntimeConfig().version).toBe('V5.2.0');
 
     const flags = getServerPaymentFeatureFlags();
     expect(flags.PAYMENT_ENABLED).toBe(false);

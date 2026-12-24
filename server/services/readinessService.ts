@@ -5,7 +5,7 @@ import {
   isValidPayOsMerchantAccountNumber,
 } from '../envConfig.js';
 import { getFirebaseConfigStatus } from '../lib/firebaseConfig.js';
-import { probeSentryConfiguration, probeUpstashConnection } from '../lib/monitoring.js';
+import { probeSentryConfiguration, probeUpstashConnection, sendSafeSentryVerificationEvent } from '../lib/monitoring.js';
 import { isCronSecretConfigured, SCHEDULED_JOB_REGISTRY } from './automationScheduler.js';
 import {
   EMAIL_DNS_REQUIREMENTS,
@@ -17,11 +17,13 @@ import {
 } from './emailService.js';
 
 export type ReadinessStatusLabel =
-  | 'IMPLEMENTED'
+  | 'CONFIGURED'
   | 'VERIFIED'
+  | 'IMPLEMENTED'
   | 'PARTIAL'
-  | 'BLOCKED_OWNER_ACTION'
   | 'NOT_CONFIGURED'
+  | 'OPTIONAL'
+  | 'BLOCKED_OWNER_ACTION'
   | 'FAILED';
 
 export type CommercialImpactLevel = 'BLOCKER' | 'RECOMMENDED' | 'OPTIONAL';
@@ -92,8 +94,10 @@ export interface ProductionReadinessSummary {
   counts: {
     total: number;
     verified: number;
+    configured: number;
     implemented: number;
     partial: number;
+    optional: number;
     blockedOwnerAction: number;
     notConfigured: number;
     failed: number;
@@ -166,7 +170,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       mandatory: true,
       status: 'BLOCKED_OWNER_ACTION',
       blockerReason:
-        'Cần push bản V5.1.0 lên GitHub/Vercel, xác nhận 0 lỗi ERR_REQUIRE_ESM trên các API dùng firebase-admin và redirect www -> apex (308).',
+        'Cần push bản V5.2.0 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), 0 lỗi ERR_REQUIRE_ESM và redirect www -> apex (308).',
     },
     {
       gate: 'G18',
@@ -197,9 +201,9 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       gate: 'SECURITY',
       title: 'Security & Signing Secrets Acceptance',
       mandatory: true,
-      status: ints.sessionSecretConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      status: ints.sessionSecretConfigured ? 'CONFIGURED' : 'BLOCKED_OWNER_ACTION',
       blockerReason: ints.sessionSecretConfigured
-        ? 'Khóa ký đã có; khuyến nghị bổ sung Upstash Redis & Sentry trước khi mở bán.'
+        ? 'Khóa ký đã có & Firestore Distributed Protection Engine đã tích hợp sẵn (Upstash Redis là tùy chọn). Cần xác nhận bun audit CI & Sentry event thực tế.'
         : 'Thiếu SESSION_SECRET / ORDER_RECEIPT_SECRET trên Vercel Production.',
     },
     {
@@ -486,42 +490,42 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       id: 'sentry',
       name: 'Sentry Error Monitoring',
       category: 'operations',
-      status: ints.sentryConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      status: ints.sentryConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
       requiredEnvVars: ['SENTRY_DSN'],
       missingEnvVars: findMissingEnvVars(['SENTRY_DSN']),
       consoleUrl: 'https://sentry.io',
-      instructions: 'Giám sát lỗi runtime trên cả frontend và serverless functions.',
+      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@5.2.0).',
       stepsVi: [
-        'Tạo project React/Node trên Sentry.',
-        'Sao chép DSN vào biến SENTRY_DSN trên Vercel Production.',
-        'Thiết lập cảnh báo email/Telegram cho lỗi HTTP 5xx.',
+        'Owner đã thêm SENTRY_DSN trên Vercel Production (chỉ dùng phía máy chủ, không thêm VITE_ prefix).',
+        'Chạy nút Kiểm tra an toàn để gửi event info thử nghiệm (không PII/secret) tới Sentry Store API.',
+        'Xác nhận event hiển thị trên Sentry Dashboard trước khi đánh dấu VERIFIED.',
       ],
-      verificationResult: `Status=${ints.sentryConfigured ? 'configured' : 'not_configured'}`,
+      verificationResult: `Status=${ints.sentryConfigured ? 'configured_pending_live_event' : 'not_configured'}`,
       lastCheckedAt: checkedAt,
       safeTestKey: 'sentry',
-      ownerAction: 'Khuyến nghị thêm SENTRY_DSN trước khi mở bán rộng rãi.',
+      ownerAction: 'Chạy Safe Test và xác nhận event hiển thị trên Sentry Dashboard.',
       commercialImpact: 'RECOMMENDED',
       commercialBlocker: false,
     },
     {
       id: 'upstash',
-      name: 'Upstash Redis (Distributed Rate Limit)',
+      name: 'Upstash Redis (Optional Accelerator)',
       category: 'operations',
-      status: ints.redisRateLimitConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      status: ints.redisRateLimitConfigured ? 'CONFIGURED' : 'OPTIONAL',
       requiredEnvVars: ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
       missingEnvVars: findMissingEnvVars(['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']),
       consoleUrl: 'https://console.upstash.com',
-      instructions: 'Giới hạn tốc độ đồng bộ xuyên nhiều instance serverless (đang fallback in-memory).',
+      instructions: 'Tùy chọn tăng tốc sau này. Trong V5.2.0, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
       stepsVi: [
-        'Tạo database Redis vùng Singapore (ap-southeast-1) trên Upstash.',
-        'Sao chép REST URL và REST Token vào Vercel Production.',
-        'Kiểm tra trạng thái distributedRateLimit trên /api/health.',
+        'Không bắt buộc cấu hình để mở bán thương mại giai đoạn đầu.',
+        'Khi lưu lượng tăng cao, có thể tạo database Redis trên Upstash và thêm REST URL/Token.',
+        'Hệ thống sẽ tự động ưu tiên Upstash Redis khi cấu hình, giữ Firestore cho khóa tài chính.',
       ],
-      verificationResult: `Mode=${ints.redisRateLimitConfigured ? 'redis' : 'in_memory_fallback'}`,
+      verificationResult: `Mode=${ints.redisRateLimitConfigured ? 'upstash_redis' : 'firestore_protection_engine'}`,
       lastCheckedAt: checkedAt,
       safeTestKey: 'upstash',
-      ownerAction: 'Khuyến nghị cấu hình khi lưu lượng tăng cao.',
-      commercialImpact: 'RECOMMENDED',
+      ownerAction: 'Tùy chọn mở rộng khi lưu lượng lớn (không chặn go-live).',
+      commercialImpact: 'OPTIONAL',
       commercialBlocker: false,
     },
     {
@@ -655,8 +659,10 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
   const counts = {
     total: integrations.length,
     verified: integrations.filter((i) => i.status === 'VERIFIED').length,
+    configured: integrations.filter((i) => i.status === 'CONFIGURED').length,
     implemented: integrations.filter((i) => i.status === 'IMPLEMENTED').length,
     partial: integrations.filter((i) => i.status === 'PARTIAL').length,
+    optional: integrations.filter((i) => i.status === 'OPTIONAL').length,
     blockedOwnerAction: integrations.filter((i) => i.status === 'BLOCKED_OWNER_ACTION').length,
     notConfigured: integrations.filter((i) => i.status === 'NOT_CONFIGURED').length,
     failed: integrations.filter((i) => i.status === 'FAILED').length,
@@ -852,11 +858,15 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
 
     case 'sentry': {
       const s = probeSentryConfiguration();
+      if (!s.ok) {
+        return { testKey, ok: false, status: s.status, message: s.message, checkedAt };
+      }
+      const delivery = await sendSafeSentryVerificationEvent(`readiness_${Date.now()}`);
       return {
         testKey,
-        ok: s.ok,
-        status: s.status,
-        message: s.message,
+        ok: delivery.ok,
+        status: delivery.status,
+        message: delivery.message,
         checkedAt,
       };
     }

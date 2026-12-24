@@ -16,11 +16,13 @@ import { useAuth } from '../../contexts/AuthContext';
 import { CLIENT_ENV } from '../../config/env';
 
 type ReadinessStatusLabel =
-  | 'IMPLEMENTED'
+  | 'CONFIGURED'
   | 'VERIFIED'
+  | 'IMPLEMENTED'
   | 'PARTIAL'
-  | 'BLOCKED_OWNER_ACTION'
   | 'NOT_CONFIGURED'
+  | 'OPTIONAL'
+  | 'BLOCKED_OWNER_ACTION'
   | 'FAILED';
 
 type CommercialImpactLevel = 'BLOCKER' | 'RECOMMENDED' | 'OPTIONAL';
@@ -71,8 +73,10 @@ interface ReadinessPayload {
   counts: {
     total: number;
     verified: number;
+    configured?: number;
     implemented: number;
     partial: number;
+    optional?: number;
     blockedOwnerAction: number;
     notConfigured: number;
     failed: number;
@@ -169,10 +173,14 @@ function statusClass(status: ReadinessStatusLabel): string {
   switch (status) {
     case 'VERIFIED':
       return 'text-[#16A34A] border-[#BBF7D0] bg-[#F0FDF4] dark:bg-emerald-950/30 dark:border-emerald-800';
+    case 'CONFIGURED':
+      return 'text-[#0E7490] border-[#A5F3FC] bg-[#ECFEFF] dark:bg-cyan-950/30 dark:border-cyan-800';
     case 'IMPLEMENTED':
       return 'text-[#155EEF] border-[#BFDBFE] bg-[#EFF6FF] dark:bg-blue-950/30 dark:border-blue-800';
     case 'PARTIAL':
       return 'text-[#0284C7] border-[#BAE6FD] bg-[#F0F9FF] dark:bg-sky-950/30 dark:border-sky-800';
+    case 'OPTIONAL':
+      return 'text-[#475467] border-[#CBD5E1] bg-[#F1F5F9] dark:text-slate-300 dark:border-slate-700 dark:bg-slate-800/40';
     case 'BLOCKED_OWNER_ACTION':
       return 'text-[#B45309] border-[#FDE68A] bg-[#FFFBEB] dark:bg-amber-950/30 dark:border-amber-800';
     case 'FAILED':
@@ -186,10 +194,14 @@ function statusTextClass(status: ReadinessStatusLabel): string {
   switch (status) {
     case 'VERIFIED':
       return 'text-[#16A34A]';
+    case 'CONFIGURED':
+      return 'text-[#0E7490]';
     case 'IMPLEMENTED':
       return 'text-[#155EEF]';
     case 'PARTIAL':
       return 'text-[#0284C7]';
+    case 'OPTIONAL':
+      return 'text-[#64748B]';
     case 'BLOCKED_OWNER_ACTION':
       return 'text-[#D97706]';
     case 'FAILED':
@@ -230,21 +242,21 @@ const DEFAULT_SEVEN_GATES: LaunchGateRow[] = [
     title: 'Live Deployment & Domain Acceptance (J01–J15 / A01–A15)',
     mandatory: true,
     status: 'BLOCKED_OWNER_ACTION',
-    blockerReason: 'Cần kiểm tra lại deploy V4.0.1 trên nexoone.asia và redirect www → apex.',
+    blockerReason: 'Cần xác nhận deploy V5.2.0 trên nexoone.asia, CI xanh và redirect www → apex.',
   },
   {
     gate: 'G18',
     title: 'PayOS & Live Payment Acceptance',
     mandatory: true,
     status: 'BLOCKED_OWNER_ACTION',
-    blockerReason: 'Cần hoàn tất KYC, cấu hình đủ 4 biến PAYOS_* và giữ khóa thanh toán = false.',
+    blockerReason: 'Owner đã cấu hình PayOS; giữ khóa thanh toán = false cho tới khi đối chiếu nghiệm thu độc lập.',
   },
   {
     gate: 'EMAIL',
-    title: 'Transactional Email Acceptance (Resend + SPF/DKIM/DMARC)',
+    title: 'Transactional Email Acceptance (Resend mail.nexoone.asia + Webhook)',
     mandatory: true,
-    status: 'NOT_CONFIGURED',
-    blockerReason: 'Cần xác minh domain nexoone.asia trên Resend và thêm API key.',
+    status: 'CONFIGURED',
+    blockerReason: 'Cần kiểm chứng gửi/nhận live và webhook RESEND_WEBHOOK_SECRET.',
   },
   {
     gate: 'LEGAL_TAX',
@@ -404,7 +416,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             Trung tâm Sẵn sàng &amp; Kiểm soát Ra mắt NEXO ONE ASIA
           </h1>
           <p className="text-sm text-[#667085] dark:text-slate-400 mt-1 max-w-3xl">
-            Quản lý 18 hạng mục Readiness Center 2.0 (gồm Resend Sending/Inbound/Webhook cho mail.nexoone.asia, Automation Scheduler, Upstash, Sentry, PayOS), biến môi trường còn thiếu (chỉ hiện tên biến), hướng dẫn tiếng Việt và khóa an toàn 7 cổng thương mại. Không báo VERIFIED chỉ vì đã tồn tại biến môi trường.
+            Quản lý 18 hạng mục Readiness Center 3.0 (CONFIGURED / VERIFIED / OPTIONAL / BLOCKED_OWNER_ACTION): Resend (mail.nexoone.asia), Automation Scheduler, Firestore Protection Engine (Upstash tùy chọn), Sentry, PayOS và khóa an toàn 7 cổng thương mại. Không báo VERIFIED chỉ vì đã tồn tại biến môi trường.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

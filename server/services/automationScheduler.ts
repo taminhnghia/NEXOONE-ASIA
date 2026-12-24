@@ -1,6 +1,13 @@
 import crypto from 'node:crypto';
 import { getServerBusinessMode } from '../envConfig.js';
 import { serverLogger } from '../lib/logger.js';
+import {
+  acquireDistributedLock,
+  acquireJobLease,
+  cleanupExpiredProtectionRecords,
+  releaseDistributedLock,
+  releaseJobLease,
+} from './firestoreProtection.js';
 
 export type ScheduledJobCode =
   | 'domain_expiration_reminders'
@@ -30,7 +37,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'domain_expiration_reminders',
     labelVi: 'Nhắc hết hạn tên miền (30/14/7/3/1 ngày)',
     workflowCodes: ['WF012', 'WF013'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: true,
     maxRetries: 3,
@@ -40,7 +47,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'service_renewal_reminders',
     labelVi: 'Nhắc gia hạn dịch vụ thuê bao',
     workflowCodes: ['WF012'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: false,
     maxRetries: 3,
@@ -50,7 +57,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'pending_payment_reminders',
     labelVi: 'Nhắc đơn hàng chờ thanh toán',
     workflowCodes: ['WF009'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: false,
     maxRetries: 2,
@@ -58,19 +65,19 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
   },
   {
     code: 'expired_payment_cleanup',
-    labelVi: 'Dọn dẹp Payment Intent hết hạn',
+    labelVi: 'Dọn dẹp Payment Intent & TTL protection records',
     workflowCodes: ['WF009'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: false,
     maxRetries: 3,
-    descriptionVi: 'Đánh dấu payment intent quá TTL thành EXPIRED (không tự hoàn tiền).',
+    descriptionVi: 'Đánh dấu payment intent quá TTL thành EXPIRED và dọn giới hạn các bản ghi protection hết hạn (không tự hoàn tiền).',
   },
   {
     code: 'failed_email_retries',
     labelVi: 'Thử lại email giao dịch lỗi tạm thời',
     workflowCodes: ['WF008'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: true,
     maxRetries: 3,
@@ -80,7 +87,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'failed_fulfillment_retries',
     labelVi: 'Rà soát tác vụ cấp phát lỗi',
     workflowCodes: ['WF011'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: false,
     maxRetries: 2,
@@ -90,7 +97,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'payment_reconciliation_check',
     labelVi: 'Kiểm tra đối soát thanh toán',
     workflowCodes: ['WF010'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: false,
     maxRetries: 2,
@@ -100,7 +107,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'support_sla_escalation',
     labelVi: 'Cảnh báo Ticket vượt SLA',
     workflowCodes: ['WF014'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: false,
     maxRetries: 3,
@@ -110,7 +117,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'affiliate_commission_review',
     labelVi: 'Rà soát hoa hồng Affiliate chờ duyệt',
     workflowCodes: ['WF016', 'WF018'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: true,
     externalChannel: false,
     maxRetries: 1,
@@ -120,7 +127,7 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
     code: 'daily_operational_summary',
     labelVi: 'Tổng hợp vận hành hằng ngày',
     workflowCodes: ['WF020'],
-    scheduleHint: 'Daily 02:00 UTC',
+    scheduleHint: 'Daily 02:00 UTC (09:00 Asia/Ho_Chi_Minh)',
     financialAction: false,
     externalChannel: false,
     maxRetries: 2,
@@ -130,12 +137,13 @@ export const SCHEDULED_JOB_REGISTRY: ReadonlyArray<ScheduledJobDefinition> = [
 
 export interface SchedulerExecutionRecord {
   id: string;
-  trigger: 'cron' | 'manual_admin';
+  trigger: 'cron' | 'manual_admin' | 'manual_replay';
   actor: string;
   jobCode: ScheduledJobCode | 'all';
-  status: 'COMPLETED' | 'SKIPPED_LOCKED' | 'SKIPPED_PRECOMMERCIAL' | 'FAILED';
+  status: 'COMPLETED' | 'SKIPPED_LOCKED' | 'SKIPPED_PRECOMMERCIAL' | 'TIMED_OUT' | 'FAILED';
   itemsProcessed: number;
   skippedByPolicy: number;
+  ttlRecordsCleaned: number;
   message: string;
   storageBackend: 'firestore' | 'in_memory_fallback';
   startedAt: string;
@@ -154,18 +162,16 @@ export interface SchedulerDeadLetterItem {
 
 const gSched = globalThis as typeof globalThis & {
   __nexoSchedulerHistory?: SchedulerExecutionRecord[];
-  __nexoSchedulerLocks?: Map<string, number>;
   __nexoSchedulerDlq?: SchedulerDeadLetterItem[];
 };
 
 const executionHistory: SchedulerExecutionRecord[] = gSched.__nexoSchedulerHistory ?? [];
 gSched.__nexoSchedulerHistory = executionHistory;
-const lockMap: Map<string, number> = gSched.__nexoSchedulerLocks ?? new Map<string, number>();
-gSched.__nexoSchedulerLocks = lockMap;
 const dlqItems: SchedulerDeadLetterItem[] = gSched.__nexoSchedulerDlq ?? [];
 gSched.__nexoSchedulerDlq = dlqItems;
 
 const LOCK_TTL_MS = 5 * 60_000;
+const RUN_TIME_BUDGET_MS = 8_000;
 const MAX_HISTORY = 100;
 
 export function isCronSecretConfigured(): boolean {
@@ -190,23 +196,14 @@ export function verifyCronAuthorization(authHeader: string | undefined): {
   return { ok: true, code: 'OK' };
 }
 
-function acquireInMemoryLock(lockKey: string): boolean {
-  const now = Date.now();
-  const exp = lockMap.get(lockKey);
-  if (exp && exp > now) return false;
-  lockMap.set(lockKey, now + LOCK_TTL_MS);
-  return true;
-}
-
-function releaseInMemoryLock(lockKey: string): void {
-  lockMap.delete(lockKey);
-}
-
 export function listSchedulerStatus(): {
   cronSecretConfigured: boolean;
   schedule: string;
+  timezone: string;
   endpoint: string;
+  httpMethod: string;
   jobCount: number;
+  timeBudgetMs: number;
   jobs: ReadonlyArray<ScheduledJobDefinition>;
   history: SchedulerExecutionRecord[];
   deadLetterQueue: SchedulerDeadLetterItem[];
@@ -214,8 +211,11 @@ export function listSchedulerStatus(): {
   return {
     cronSecretConfigured: isCronSecretConfigured(),
     schedule: '0 2 * * * (Vercel Hobby — 1x/ngày)',
+    timezone: '09:00 Asia/Ho_Chi_Minh (02:00 UTC)',
     endpoint: '/api/ops?action=automation_cron',
+    httpMethod: 'GET',
     jobCount: SCHEDULED_JOB_REGISTRY.length,
+    timeBudgetMs: RUN_TIME_BUDGET_MS,
     jobs: SCHEDULED_JOB_REGISTRY,
     history: executionHistory.slice(0, 30),
     deadLetterQueue: dlqItems.slice(0, 30),
@@ -223,11 +223,12 @@ export function listSchedulerStatus(): {
 }
 
 /**
- * Executes safe, idempotent scheduled operational jobs with distributed locking.
+ * Executes safe, idempotent scheduled operational jobs using the Firestore Distributed
+ * Protection Engine (atomic lock + job execution lease + bounded time budget + TTL cleanup).
  * Never executes unauthorized financial actions or fake registrations.
  */
 export async function runScheduledJobs(options: {
-  trigger: 'cron' | 'manual_admin';
+  trigger: 'cron' | 'manual_admin' | 'manual_replay';
   actor: string;
   jobCode?: ScheduledJobCode;
 }): Promise<{
@@ -236,52 +237,20 @@ export async function runScheduledJobs(options: {
   status: SchedulerExecutionRecord['status'];
   businessMode: string;
   storageBackend: 'firestore' | 'in_memory_fallback';
+  ttlRecordsCleaned: number;
   results: Array<{ jobCode: ScheduledJobCode; status: string; note: string }>;
   historyCount: number;
 }> {
   const runId = `cron_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-  const startedAt = new Date().toISOString();
+  const startMs = Date.now();
+  const startedAt = new Date(startMs).toISOString();
   const businessMode = getServerBusinessMode();
   const lockKey = `scheduler:${options.jobCode || 'all'}`;
 
-  let storageBackend: 'firestore' | 'in_memory_fallback' = 'in_memory_fallback';
-  let acquired = false;
+  const lock = await acquireDistributedLock(lockKey, runId, LOCK_TTL_MS);
+  const storageBackend = lock.backend;
 
-  // Attempt distributed Firestore lock when Admin DB is configured
-  let db: ReturnType<typeof import('../lib/firebaseAdmin.js').getAdminDb> = null;
-  try {
-    const { getAdminDb } = await import('../lib/firebaseAdmin.js');
-    db = getAdminDb();
-  } catch {
-    db = null;
-  }
-
-  if (db) {
-    storageBackend = 'firestore';
-    const lockRef = db.collection('schedulerLocks').doc(lockKey.replace(/:/g, '_'));
-    try {
-      acquired = await db.runTransaction(async (tx) => {
-        const snap = await tx.get(lockRef);
-        const now = Date.now();
-        const existingExp = snap.exists ? Number(snap.data()?.expiresAtMs || 0) : 0;
-        if (existingExp > now) return false;
-        tx.set(lockRef, {
-          lockKey,
-          owner: runId,
-          acquiredAt: new Date(now).toISOString(),
-          expiresAtMs: now + LOCK_TTL_MS,
-        });
-        return true;
-      });
-    } catch {
-      storageBackend = 'in_memory_fallback';
-      acquired = acquireInMemoryLock(lockKey);
-    }
-  } else {
-    acquired = acquireInMemoryLock(lockKey);
-  }
-
-  if (!acquired) {
+  if (!lock.acquired) {
     const skipped: SchedulerExecutionRecord = {
       id: runId,
       trigger: options.trigger,
@@ -290,6 +259,7 @@ export async function runScheduledJobs(options: {
       status: 'SKIPPED_LOCKED',
       itemsProcessed: 0,
       skippedByPolicy: 0,
+      ttlRecordsCleaned: 0,
       message: 'Tác vụ đang được chạy bởi một instance khác (distributed lock active).',
       storageBackend,
       startedAt,
@@ -303,6 +273,7 @@ export async function runScheduledJobs(options: {
       status: 'SKIPPED_LOCKED',
       businessMode,
       storageBackend,
+      ttlRecordsCleaned: 0,
       results: [],
       historyCount: executionHistory.length,
     };
@@ -314,9 +285,21 @@ export async function runScheduledJobs(options: {
 
   const results: Array<{ jobCode: ScheduledJobCode; status: string; note: string }> = [];
   let skippedByPolicy = 0;
+  let ttlRecordsCleaned = 0;
+  let timedOut = false;
 
   try {
     for (const job of targetJobs) {
+      if (Date.now() - startMs > RUN_TIME_BUDGET_MS) {
+        timedOut = true;
+        results.push({
+          jobCode: job.code,
+          status: 'DEFERRED_TIME_BUDGET',
+          note: `Tạm hoãn do vượt ngân sách thực thi ${RUN_TIME_BUDGET_MS}ms.`,
+        });
+        continue;
+      }
+
       if (job.financialAction && businessMode !== 'commercial') {
         skippedByPolicy += 1;
         results.push({
@@ -335,14 +318,40 @@ export async function runScheduledJobs(options: {
         });
         continue;
       }
-      results.push({
-        jobCode: job.code,
-        status: storageBackend === 'firestore' ? 'QUEUED_FOR_EXECUTION' : 'DRY_RUN_NO_DB',
-        note:
-          storageBackend === 'firestore'
-            ? 'Đã ghi nhận lịch chạy idempotent trên Firestore.'
-            : 'Chưa cấu hình Firestore Admin DB; chỉ kiểm tra lịch chạy an toàn.',
-      });
+
+      const lease = await acquireJobLease(`job:${job.code}`, runId, 60_000);
+      if (!lease.acquired) {
+        results.push({
+          jobCode: job.code,
+          status: 'SKIPPED_LEASE_ACTIVE',
+          note: 'Job đang được giữ bởi một execution lease khác.',
+        });
+        continue;
+      }
+
+      try {
+        if (job.code === 'expired_payment_cleanup') {
+          const cleanup = await cleanupExpiredProtectionRecords(50);
+          ttlRecordsCleaned = cleanup.totalDeleted;
+          results.push({
+            jobCode: job.code,
+            status: cleanup.backend === 'firestore' ? 'CLEANED_FIRESTORE_TTL' : 'CLEANED_IN_MEMORY_TTL',
+            note: `Đã dọn ${cleanup.totalDeleted} bản ghi protection hết hạn (giới hạn quota 50/collection).`,
+          });
+          continue;
+        }
+
+        results.push({
+          jobCode: job.code,
+          status: storageBackend === 'firestore' ? 'QUEUED_FOR_EXECUTION' : 'DRY_RUN_NO_DB',
+          note:
+            storageBackend === 'firestore'
+              ? `Đã ghi nhận lịch chạy an toàn (lease attempt #${lease.attempt}).`
+              : 'Chưa cấu hình Firestore Admin DB; chỉ kiểm tra lịch chạy an toàn.',
+        });
+      } finally {
+        await releaseJobLease(`job:${job.code}`, runId);
+      }
     }
 
     const record: SchedulerExecutionRecord = {
@@ -350,10 +359,11 @@ export async function runScheduledJobs(options: {
       trigger: options.trigger,
       actor: options.actor,
       jobCode: options.jobCode || 'all',
-      status: 'COMPLETED',
+      status: timedOut ? 'TIMED_OUT' : 'COMPLETED',
       itemsProcessed: results.length - skippedByPolicy,
       skippedByPolicy,
-      message: `Hoàn tất lượt kiểm tra scheduler (${results.length} jobs, ${skippedByPolicy} bị khóa an toàn precommercial).`,
+      ttlRecordsCleaned,
+      message: `Hoàn tất lượt kiểm tra scheduler (${results.length} jobs, ${skippedByPolicy} bị khóa an toàn precommercial, ${ttlRecordsCleaned} TTL cleaned).`,
       storageBackend,
       startedAt,
       finishedAt: new Date().toISOString(),
@@ -362,8 +372,14 @@ export async function runScheduledJobs(options: {
     executionHistory.unshift(record);
     if (executionHistory.length > MAX_HISTORY) executionHistory.length = MAX_HISTORY;
 
-    if (db && storageBackend === 'firestore') {
-      await db.collection('schedulerRuns').doc(runId).set(record).catch(() => {});
+    try {
+      const { getAdminDb } = await import('../lib/firebaseAdmin.js');
+      const db = getAdminDb();
+      if (db && storageBackend === 'firestore') {
+        await db.collection('schedulerRuns').doc(runId).set(record).catch(() => {});
+      }
+    } catch {
+      // keep non-fatal
     }
 
     serverLogger.info('scheduler_run_completed', {
@@ -372,32 +388,25 @@ export async function runScheduledJobs(options: {
       storageBackend,
       jobCount: results.length,
       skippedByPolicy,
+      ttlRecordsCleaned,
     });
 
     return {
       ok: true,
       runId,
-      status: 'COMPLETED',
+      status: record.status,
       businessMode,
       storageBackend,
+      ttlRecordsCleaned,
       results,
       historyCount: executionHistory.length,
     };
   } finally {
-    if (db && storageBackend === 'firestore') {
-      await db
-        .collection('schedulerLocks')
-        .doc(lockKey.replace(/:/g, '_'))
-        .delete()
-        .catch(() => {});
-    } else {
-      releaseInMemoryLock(lockKey);
-    }
+    await releaseDistributedLock(lockKey, runId);
   }
 }
 
 export function clearSchedulerStateForTest(): void {
   executionHistory.length = 0;
-  lockMap.clear();
   dlqItems.length = 0;
 }

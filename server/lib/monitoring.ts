@@ -1,12 +1,19 @@
 import crypto from 'node:crypto';
 import { checkRateLimit } from '../httpUtils.js';
 import { serverLogger } from './logger.js';
+import { checkFirestoreRateLimit } from '../services/firestoreProtection.js';
 
 /**
- * Optional Sentry & Upstash Redis integrations using pure Node.js fetch() & crypto.
- * ZERO extra npm dependencies — preserves V4.0.2 ESM/CJS stability.
- * Always fails safely to in-memory rate limiting / structured logs when unconfigured.
+ * NEXO ONE ASIA V5.2.0 — Optional Sentry & Upstash Redis + Firestore Protection integrations.
+ * Pure Node.js fetch() & crypto — ZERO extra npm dependencies (preserves V4.0.2 ESM/CJS stability).
+ *
+ * Distributed Rate-Limit Chain:
+ *   1. Upstash Redis REST (optional accelerator when configured)
+ *   2. Firestore Distributed Protection Engine (atomic partitioned transaction, zero Upstash cost)
+ *   3. In-memory fallback (low-risk dev/non-critical only; fail-closed available for critical scopes)
  */
+
+export type RateLimitBackend = 'upstash_redis' | 'firestore' | 'in_memory' | 'fail_closed';
 
 export type RateLimitScope =
   | 'auth'
@@ -87,7 +94,7 @@ export function isSentryConfigured(): boolean {
 export function probeSentryConfiguration(): {
   ok: boolean;
   configured: boolean;
-  status: 'PARTIAL' | 'NOT_CONFIGURED' | 'FAILED';
+  status: 'CONFIGURED' | 'PARTIAL' | 'NOT_CONFIGURED' | 'FAILED';
   host: string | null;
   projectId: string | null;
   message: string;
@@ -100,7 +107,7 @@ export function probeSentryConfiguration(): {
       status: 'NOT_CONFIGURED',
       host: null,
       projectId: null,
-      message: 'Chưa cấu hình SENTRY_DSN trên máy chủ.',
+      message: 'Chưa phát hiện SENTRY_DSN trong runtime hiện tại.',
     };
   }
   const parsed = parseSentryDsn(raw);
@@ -117,25 +124,25 @@ export function probeSentryConfiguration(): {
   return {
     ok: true,
     configured: true,
-    status: 'PARTIAL',
+    status: 'CONFIGURED',
     host: parsed.host,
     projectId: parsed.projectId,
-    message: `SENTRY_DSN hợp lệ (host=${parsed.host}, projectId=${parsed.projectId}). Chưa tự đánh dấu VERIFIED cho tới khi xác nhận sự kiện vào Sentry dashboard.`,
+    message: `SENTRY_DSN hợp lệ (host=${parsed.host}, projectId=${parsed.projectId}, endpoint=/api/${parsed.projectId}/store/). Chưa tự đánh dấu VERIFIED cho tới khi xác nhận nhận event thực tế trên Sentry dashboard.`,
   };
 }
 
 export async function probeUpstashConnection(): Promise<{
   ok: boolean;
   configured: boolean;
-  status: 'PARTIAL' | 'NOT_CONFIGURED' | 'FAILED';
+  status: 'OPTIONAL' | 'CONFIGURED' | 'NOT_CONFIGURED' | 'FAILED';
   message: string;
 }> {
   if (!isUpstashConfigured()) {
     return {
-      ok: false,
+      ok: true,
       configured: false,
-      status: 'NOT_CONFIGURED',
-      message: 'Chưa cấu hình UPSTASH_REDIS_REST_URL và UPSTASH_REDIS_REST_TOKEN (đang dùng in-memory fallback).',
+      status: 'OPTIONAL',
+      message: 'Upstash Redis là tùy chọn (không bắt buộc trong V5.2.0). Hệ thống dùng Firestore Distributed Protection Engine khi Firebase Admin sẵn sàng.',
     };
   }
   const baseUrl = process.env.UPSTASH_REDIS_REST_URL!.trim().replace(/\/+$/, '');
@@ -160,8 +167,8 @@ export async function probeUpstashConnection(): Promise<{
     return {
       ok: true,
       configured: true,
-      status: 'PARTIAL',
-      message: 'Upstash Redis PING thành công (read-only). Sẵn sàng đồng bộ rate limit phân tán.',
+      status: 'CONFIGURED',
+      message: 'Upstash Redis PING thành công (read-only). Sẵn sàng tăng tốc rate limit phân tán.',
     };
   } catch {
     return {
@@ -174,61 +181,89 @@ export async function probeUpstashConnection(): Promise<{
 }
 
 /**
- * Distributed rate limit via Upstash Redis REST when configured; falls back cleanly to in-memory.
- * Never used as the sole guard for financial correctness or webhook idempotency (those require DB transactions).
+ * Provider-based distributed rate limiting:
+ *   Upstash Redis -> Firestore Distributed Protection -> In-memory (or fail-closed when strict).
  */
 export async function checkDistributedRateLimit(
   key: string,
   maxRequests = 30,
-  windowMs = 60_000
+  windowMs = 60_000,
+  options?: { scope?: string; failClosedOnUnavailable?: boolean }
 ): Promise<{
   allowed: boolean;
   remaining: number;
   resetInSec: number;
-  backend: 'upstash_redis' | 'in_memory';
+  backend: RateLimitBackend;
 }> {
-  if (!isUpstashConfigured()) {
-    const local = checkRateLimit(key, maxRequests, windowMs);
-    return { ...local, backend: 'in_memory' };
-  }
+  const scope = options?.scope || 'generic';
+  const failClosed = Boolean(options?.failClosedOnUnavailable);
 
-  const baseUrl = process.env.UPSTASH_REDIS_REST_URL!.trim().replace(/\/+$/, '');
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN!.trim();
-  const safeKey = `nexo_rl:${key.replace(/[^a-zA-Z0-9_:.-]/g, '_').slice(0, 120)}`;
-  const ttlSec = Math.max(1, Math.ceil(windowMs / 1000));
+  if (isUpstashConfigured()) {
+    const baseUrl = process.env.UPSTASH_REDIS_REST_URL!.trim().replace(/\/+$/, '');
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN!.trim();
+    const safeKey = `nexo_rl:${key.replace(/[^a-zA-Z0-9_:.-]/g, '_').slice(0, 120)}`;
+    const ttlSec = Math.max(1, Math.ceil(windowMs / 1000));
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
-    const resp = await fetch(`${baseUrl}/pipeline`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify([
-        ['INCR', safeKey],
-        ['EXPIRE', safeKey, String(ttlSec), 'NX'],
-      ]),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (resp.ok) {
-      const results = (await resp.json()) as Array<{ result?: number }>;
-      const count = Number(results?.[0]?.result ?? 1);
-      return {
-        allowed: count <= maxRequests,
-        remaining: Math.max(0, maxRequests - count),
-        resetInSec: ttlSec,
-        backend: 'upstash_redis',
-      };
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      const resp = await fetch(`${baseUrl}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([
+          ['INCR', safeKey],
+          ['EXPIRE', safeKey, String(ttlSec), 'NX'],
+        ]),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const results = (await resp.json()) as Array<{ result?: number }>;
+        const count = Number(results?.[0]?.result ?? 1);
+        return {
+          allowed: count <= maxRequests,
+          remaining: Math.max(0, maxRequests - count),
+          resetInSec: ttlSec,
+          backend: 'upstash_redis',
+        };
+      }
+    } catch {
+      serverLogger.warn('upstash_rate_limit_fallback', { fallback: 'firestore' });
     }
-  } catch {
-    serverLogger.warn('upstash_rate_limit_fallback', { backend: 'in_memory' });
   }
 
-  const fallback = checkRateLimit(key, maxRequests, windowMs);
-  return { ...fallback, backend: 'in_memory' };
+  // Tier 2: Firestore Distributed Protection Engine (when Admin DB or test adapter is active)
+  const fsRes = await checkFirestoreRateLimit({
+    scope,
+    identifier: key,
+    maxRequests,
+    windowMs,
+    failClosedOnUnavailable: failClosed,
+  });
+
+  if (fsRes.backend === 'firestore') {
+    return {
+      allowed: fsRes.allowed,
+      remaining: fsRes.remaining,
+      resetInSec: fsRes.resetInSec,
+      backend: 'firestore',
+    };
+  }
+  if (fsRes.backend === 'fail_closed') {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetInSec: fsRes.resetInSec,
+      backend: 'fail_closed',
+    };
+  }
+
+  // Tier 3: In-memory fallback (low-risk dev/non-financial only)
+  const local = checkRateLimit(key, maxRequests, windowMs);
+  return { ...local, backend: 'in_memory' };
 }
 
 export async function checkScopedRateLimit(
@@ -238,20 +273,33 @@ export async function checkScopedRateLimit(
   allowed: boolean;
   remaining: number;
   resetInSec: number;
-  backend: 'upstash_redis' | 'in_memory';
+  backend: RateLimitBackend;
   scope: RateLimitScope;
 }> {
   const policy = RATE_LIMIT_POLICIES[scope];
+  const strictMode = (process.env.STRICT_DISTRIBUTED_PROTECTION || '').trim().toLowerCase() === 'true';
   const res = await checkDistributedRateLimit(
     `${scope}:${identifier}`,
     policy.maxRequests,
-    policy.windowMs
+    policy.windowMs,
+    {
+      scope,
+      failClosedOnUnavailable: strictMode && !policy.failOpen,
+    }
   );
   return { ...res, scope };
 }
 
 const SENSITIVE_KEY_PATTERN =
-  /password|secret|token|authorization|cookie|api[-_]?key|private[-_]?key|checksum|card|cvv|email/i;
+  /password|secret|token|authorization|cookie|api[-_]?key|private[-_]?key|checksum|card|cvv|email|phone|address|bank|account[-_]?number|tax[-_]?code|customer[-_]?name|full[-_]?name/i;
+
+function scrubSensitiveString(val: string): string {
+  return val
+    .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/\b(re|whsec|sk|pk)_[A-Za-z0-9_\-]{8,}\b/g, '$1_[REDACTED]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL_REDACTED]')
+    .slice(0, 200);
+}
 
 export function redactMonitoringContext(
   input: Record<string, unknown> | undefined
@@ -264,7 +312,7 @@ export function redactMonitoringContext(
       continue;
     }
     if (typeof v === 'string') {
-      out[k] = v.slice(0, 200);
+      out[k] = scrubSensitiveString(v);
     } else if (typeof v === 'number' || typeof v === 'boolean') {
       out[k] = v;
     }
@@ -282,9 +330,42 @@ export interface SentryReportContext {
   extra?: Record<string, unknown>;
 }
 
+function getEffectiveSampleRate(level: 'error' | 'warning' | 'info'): number {
+  if (level === 'error') return 1.0;
+  const parsed = Number(process.env.SENTRY_SAMPLE_RATE ?? '0.2');
+  if (!Number.isFinite(parsed)) return 0.2;
+  return Math.max(0, Math.min(1, parsed));
+}
+
+function buildSentryPayload(context: SentryReportContext, eventId: string): Record<string, unknown> {
+  const redactedExtra = redactMonitoringContext(context.extra);
+  return {
+    event_id: eventId,
+    timestamp: new Date().toISOString(),
+    platform: 'node',
+    level: context.level || 'error',
+    release: 'nexo-one-asia@5.2.0',
+    environment: process.env.APP_ENV || process.env.VERCEL_ENV || 'production',
+    message: {
+      formatted: `[${context.category || 'backend'}] ${scrubSensitiveString(context.event)} (${context.errorCode || 'UNKNOWN'})`,
+    },
+    tags: {
+      category: context.category || 'backend',
+      errorCode: context.errorCode || 'UNKNOWN',
+      statusCode: String(context.statusCode ?? 500),
+      businessMode: process.env.BUSINESS_MODE || 'precommercial',
+      correlationId: context.requestId || 'none',
+    },
+    extra: {
+      requestId: context.requestId || 'none',
+      ...redactedExtra,
+    },
+  };
+}
+
 /**
  * Redacted Sentry Store API reporter using pure Node.js fetch() (official Sentry HTTP Store ingestion).
- * Never transmits secrets, tokens, raw cookies, payment card data, or full customer emails.
+ * Never transmits secrets, auth headers, cookies, customer PII, or financial account data.
  */
 export function reportServerErrorToSentry(context: SentryReportContext): {
   dispatched: boolean;
@@ -296,8 +377,13 @@ export function reportServerErrorToSentry(context: SentryReportContext): {
     return { dispatched: false, eventId: null, reason: 'NOT_CONFIGURED' };
   }
 
+  const level = context.level || 'error';
+  const sampleRate = getEffectiveSampleRate(level);
+  if (sampleRate < 1 && Math.random() > sampleRate) {
+    return { dispatched: false, eventId: null, reason: 'SAMPLED_OUT' };
+  }
+
   const eventId = crypto.randomBytes(16).toString('hex');
-  const redactedExtra = redactMonitoringContext(context.extra);
 
   serverLogger.info('sentry_event_recorded', {
     eventId,
@@ -308,37 +394,17 @@ export function reportServerErrorToSentry(context: SentryReportContext): {
     statusCode: context.statusCode ?? 500,
   });
 
-  // Skip real outbound network call inside automated test runners
   if (process.env.VITEST || process.env.NODE_ENV === 'test') {
     return { dispatched: true, eventId, reason: 'TEST_MODE_LOGGED_ONLY' };
   }
 
-  const payload = {
-    event_id: eventId,
-    timestamp: new Date().toISOString(),
-    platform: 'node',
-    level: context.level || 'error',
-    release: 'nexo-one-asia@5.1.0',
-    environment: process.env.APP_ENV || process.env.VERCEL_ENV || 'production',
-    message: { formatted: `[${context.category || 'backend'}] ${context.event} (${context.errorCode || 'UNKNOWN'})` },
-    tags: {
-      category: context.category || 'backend',
-      errorCode: context.errorCode || 'UNKNOWN',
-      statusCode: String(context.statusCode ?? 500),
-      businessMode: process.env.BUSINESS_MODE || 'precommercial',
-    },
-    extra: {
-      requestId: context.requestId || 'none',
-      ...redactedExtra,
-    },
-  };
+  const payload = buildSentryPayload(context, eventId);
 
-  // Fire-and-forget non-blocking dispatch with strict timeout
   void fetch(parsed.storeUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${parsed.publicKey}, sentry_client=nexo-node/5.1.0`,
+      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${parsed.publicKey}, sentry_client=nexo-node/5.2.0`,
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(2500),
@@ -347,4 +413,85 @@ export function reportServerErrorToSentry(context: SentryReportContext): {
   });
 
   return { dispatched: true, eventId, reason: 'DISPATCHED_TO_SENTRY_STORE' };
+}
+
+/**
+ * Controlled, owner-triggered Sentry delivery verification (info level, zero PII/secrets).
+ */
+export async function sendSafeSentryVerificationEvent(requestId: string): Promise<{
+  ok: boolean;
+  eventId: string | null;
+  httpStatus: number | null;
+  status: 'CONFIGURED' | 'NOT_CONFIGURED' | 'FAILED';
+  message: string;
+}> {
+  const parsed = parseSentryDsn();
+  if (!parsed) {
+    return {
+      ok: false,
+      eventId: null,
+      httpStatus: null,
+      status: 'NOT_CONFIGURED',
+      message: 'Chưa phát hiện SENTRY_DSN trên máy chủ.',
+    };
+  }
+  const eventId = crypto.randomBytes(16).toString('hex');
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') {
+    return {
+      ok: true,
+      eventId,
+      httpStatus: null,
+      status: 'CONFIGURED',
+      message: 'Đã kiểm tra định dạng DSN & payload Sentry an toàn (chế độ test không gọi mạng ngoài).',
+    };
+  }
+
+  const payload = buildSentryPayload(
+    {
+      event: 'nexo_readiness_safe_verification',
+      requestId,
+      errorCode: 'SAFE_PING',
+      statusCode: 200,
+      category: 'backend',
+      level: 'info',
+      extra: { source: 'production_readiness_center_3' },
+    },
+    eventId
+  );
+
+  try {
+    const resp = await fetch(parsed.storeUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${parsed.publicKey}, sentry_client=nexo-node/5.2.0`,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!resp.ok) {
+      return {
+        ok: false,
+        eventId,
+        httpStatus: resp.status,
+        status: 'FAILED',
+        message: `Sentry Store API trả HTTP ${resp.status}. Kiểm tra lại SENTRY_DSN.`,
+      };
+    }
+    return {
+      ok: true,
+      eventId,
+      httpStatus: resp.status,
+      status: 'CONFIGURED',
+      message: `Sentry chấp nhận event kiểm chứng (HTTP ${resp.status}, eventId=${eventId}). Hãy xác nhận hiển thị trên Sentry Dashboard trước khi đánh dấu VERIFIED.`,
+    };
+  } catch {
+    return {
+      ok: false,
+      eventId,
+      httpStatus: null,
+      status: 'FAILED',
+      message: 'Không kết nối được tới Sentry Store API (timeout hoặc lỗi mạng).',
+    };
+  }
 }
