@@ -9,6 +9,7 @@ import {
 import { requireAuth, resolveActor } from '../lib/auth.js';
 import { rejectSpoofedRoleClaim } from '../lib/authorization.js';
 import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js';
+import { ensureFirebaseAdminInitialized } from '../lib/firebaseAdmin.js';
 import { serverLogger } from '../lib/logger.js';
 import {
   contactInputSchema,
@@ -91,6 +92,7 @@ export async function contactHandler(req: Request, res: Response): Promise<void>
     }
 
     const actor = await resolveActor(req);
+    await ensureFirebaseAdminInitialized();
     const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
     const result = await createContactLeadRecord({
       actor,
@@ -156,6 +158,7 @@ export async function leadsHandler(req: Request, res: Response): Promise<void> {
         );
       }
       const actor = await resolveActor(req);
+      await ensureFirebaseAdminInitialized();
       const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
       const result = await createContactLeadRecord({
         actor,
@@ -228,6 +231,7 @@ export async function quotesHandler(req: Request, res: Response): Promise<void> 
         );
       }
       const actor = await resolveActor(req);
+      await ensureFirebaseAdminInitialized();
       const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
       const result = await createQuoteRecord({
         actor,
@@ -274,6 +278,7 @@ export async function ordersHandler(req: Request, res: Response): Promise<void> 
     if (req.method === 'GET') {
       const receiptToken = typeof req.query?.receipt === 'string' ? req.query.receipt : undefined;
       if (id && receiptToken) {
+        await ensureFirebaseAdminInitialized();
         const order = await getOrderRecordByReceiptToken(id, receiptToken);
         sendSuccess(res, 200, order, requestId);
         return;
@@ -303,6 +308,7 @@ export async function ordersHandler(req: Request, res: Response): Promise<void> 
         );
       }
       const actor = await resolveActor(req);
+      await ensureFirebaseAdminInitialized();
       const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
       const result = await createOrderRecord({
         actor,

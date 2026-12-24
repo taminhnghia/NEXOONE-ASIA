@@ -1,7 +1,9 @@
 import type { Request, Response } from 'express';
 import { getPublicRuntimeConfig } from '../envConfig.js';
 import { applyApiSecurityHeaders } from '../httpUtils.js';
-import { getAdminDb, getFirebaseAdminStatus } from '../lib/firebaseAdmin.js';
+import { getRequestId } from '../lib/errors.js';
+import { getFirebaseConfigStatus } from '../lib/firebaseConfig.js';
+import { serverLogger } from '../lib/logger.js';
 
 export type DatabaseRuntimeState =
   | 'NOT_CONFIGURED'
@@ -33,15 +35,25 @@ export function classifyDbProbeError(err: unknown): Extract<
 
 const DB_PROBE_TIMEOUT_MS = 2500;
 
+/**
+ * Independent health endpoint.
+ * Basic GET /api/health has ZERO runtime imports of firebase-admin, jose, PayOS, or Resend.
+ * Only GET /api/health?probe=db dynamically loads firebaseAdmin to execute a genuine read-only probe.
+ */
 export async function healthHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
+  const requestId = getRequestId(req);
+  res.setHeader('X-Request-Id', requestId);
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.status(405).json({ ok: false, error: 'Method not allowed' });
+    res.status(405).json({ ok: false, error: 'Method not allowed', requestId });
     return;
   }
 
   const cfg = getPublicRuntimeConfig();
-  const fbStatus = getFirebaseAdminStatus();
+  const fbStatus = getFirebaseConfigStatus(() => {
+    serverLogger.warn('health_invalid_firebase_json_env', { requestId });
+  });
 
   let databaseState: DatabaseRuntimeState = fbStatus.databaseMismatchWarning
     ? 'DATABASE_MISMATCH'
@@ -49,16 +61,17 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
       ? 'CONFIGURED_NOT_VERIFIED'
       : 'NOT_CONFIGURED';
 
-  // Optional non-mutating live read probe when explicitly requested via ?probe=db
-  // Note: read probe NEVER sets WRITE_VERIFIED and never writes commercial collections.
+  // Optional non-mutating live read probe when explicitly requested via ?probe=db.
+  // Never writes commercial collections and never sets WRITE_VERIFIED.
   const shouldProbeDb = req.query?.probe === 'db';
   if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide && !fbStatus.databaseMismatchWarning) {
-    const db = getAdminDb();
-    if (!db) {
-      databaseState = 'UNAVAILABLE';
-    } else {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const { getAdminDbAsync } = await import('../lib/firebaseAdmin.js');
+      const db = await getAdminDbAsync();
+      if (!db) {
+        databaseState = 'UNAVAILABLE';
+      } else {
         await Promise.race([
           db.collection('_health_probe').limit(1).get(),
           new Promise<never>((_, reject) => {
@@ -66,11 +79,16 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
           }),
         ]);
         databaseState = 'READ_VERIFIED';
-      } catch (err) {
-        databaseState = classifyDbProbeError(err);
-      } finally {
-        if (timer) clearTimeout(timer);
       }
+    } catch (err) {
+      databaseState = classifyDbProbeError(err);
+      serverLogger.warn('health_db_probe_failed', {
+        requestId,
+        databaseState,
+        code: (err as { code?: string })?.code || 'DB_PROBE_ERROR',
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 
@@ -95,6 +113,7 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
     appEnv: cfg.appEnv,
     businessMode: cfg.businessMode,
     runtime: cfg.runtime,
+    requestId,
     databaseState,
     databaseMeta: {
       projectId: fbStatus.projectId,

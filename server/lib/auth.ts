@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 import { AppError } from './errors.js';
-import { getAdminAuth, getAdminDb } from './firebaseAdmin.js';
+import { getAdminAuthAsync, getAdminDbAsync } from './firebaseAdmin.js';
 import { hasPermission, normalizeRole, type BusinessRole, type Permission } from './permissions.js';
 
 const SUPER_ADMIN_EMAILS = new Set([
@@ -57,7 +57,7 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
   const token = extractBearerToken(req);
   if (!token) return GUEST_ACTOR;
 
-  const adminAuth = getAdminAuth();
+  const adminAuth = await getAdminAuthAsync();
   if (!adminAuth) {
     throw new AppError(
       503,
@@ -88,7 +88,7 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
   const partnerIds: string[] = [];
   const partnerMembershipStatuses: Record<string, 'active' | 'revoked' | 'suspended' | 'expired'> = {};
 
-  const db = getAdminDb();
+  const db = await getAdminDbAsync();
   if (db) {
     try {
       const [userSnap, adminSnap, orgMemSnap, partnerMemSnap] = await Promise.all([

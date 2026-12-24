@@ -1,36 +1,20 @@
-# TEST REPORT — NEXO ONE ASIA V4.0.1
+# TEST REPORT — NEXO ONE ASIA V4.0.2
 
 - **Ngày kiểm thử**: `2026-12-24`
-- **Commit SHA local**: `NO_LOCAL_GIT` (workspace AI Studio không chứa thư mục `.git`; cần ghi nhận SHA thực tế khi push lên `taminhnghia/NEXOONE-ASIA`)
-- **Môi trường**: Local workspace (`node v22.24.0`, `npm 10.9.9`, `Vitest 5.1.2`, `java: not found`)
+- **Môi trường**: Local workspace (`node v22.24.0`, `npm 10.9.9`, `Vitest 5.1.2`, `java: not found`, `NO_LOCAL_GIT`)
 
 ## 1. Kết quả tự động (ĐÃ CHẠY THỰC TẾ)
 
 | Hạng mục | Lệnh / Công cụ | Kết quả | Trạng thái |
 |---|---|---|---|
-| Full Regression Suite | `npm run test:run` | `22 passed \| 1 skipped (23 files)` · `303 passed \| 13 skipped (316 tests)` (~13.00s) | `VERIFIED` |
-| V4.0.1 Mega 25 Suite | `tests/v401-mega25.test.ts` | `6/6 passed` (version V4.0.1, `engines.node >=22`, `www` redirect, `api <= 12`, 12 cards zero-secret, 7-gate launch lock, email dedupe, safe probes, HTTP 401 RBAC) | `VERIFIED` |
-| V4.0.0 Mega 24 Suite | `tests/v400-mega24.test.ts` | `9/9 passed` (updated to assert 7 unified launch gates) | `VERIFIED` |
-| Firestore Emulator Rules | `tests/firestore.rules.test.ts` | `13 skipped` locally (`java: not found`; bắt buộc chạy trong GitHub Actions CI) | `PARTIAL` |
-| Vercel API Function Budget | `find api -type f` | `12 / 12` serverless files | `VERIFIED` |
-| Dependency Audit | `npm audit --omit=dev` | `ENOLOCK` (không có `package-lock.json` trong workspace; cần chạy trên repo local có lockfile) | `PARTIAL` |
-| Static Safety Scan | `grep` scan across `src/`, `server/`, `api/`, `server.ts` | `CLEAN_STATIC_SCAN` (`0` unsafe HTML/eval/child_process patterns) | `VERIFIED` |
+| Full Regression Suite | `npm run test:run` | **`23 passed \| 1 skipped (24 files)` · `308 passed \| 13 skipped (321 tests)`** (~10.38s) | `VERIFIED` |
+| V4.0.2 Mega 26 Suite | `tests/v402-mega26.test.ts` | `5/5 passed` (dual CJS+ESM `jose@4`, `/api/health` isolation, lazy `firebaseAdmin`, 401 on `/api/ops` `/api/orders` `/api/leads`, 7 gates locked) | `VERIFIED` |
+| Strict ESM/CJS Smoke Test | `node --no-experimental-require-module scripts/runtime-smoke-check.mjs` | `[RUNTIME_SMOKE_PASS] jose@4.15.9 (dual CJS+ESM), firebase-admin chain OK, health isolated, api=12/12` | `VERIFIED` |
+| 12 Serverless Bundle Load | `esbuild` ESM + `node --no-experimental-require-module` import | **`12/12 BUNDLE_OK`** | `VERIFIED` |
+| TypeScript & Production Build | `tsc --noEmit` & `vite build` | Exit code 0 (0 errors) | `VERIFIED` |
+| Firestore Emulator Rules | `tests/firestore.rules.test.ts` | `13 skipped` locally (`java: not found`; chạy tự động trong GitHub Actions CI) | `PARTIAL` |
+| Dependency Audit | `npm audit --omit=dev` | Chưa chạy được tại workspace (`ENOLOCK` — cần chạy với lockfile committed) | `PARTIAL` |
 
-## 2. Kết quả Probe Live Thực Tế (Trước khi push V4.0.1)
-
-| URL / Endpoint | Phản hồi thực tế | Trạng thái |
-|---|---|---|
-| `GET https://nexoone-asia.vercel.app/` | `HTTP/2 200` · có `<meta name="robots" content="noindex, nofollow" />` | `VERIFIED` |
-| `GET https://nexoone.asia/` | `HTTP/2 200` · có `<meta name="robots" content="noindex, nofollow" />` | `VERIFIED` |
-| `GET https://www.nexoone.asia/` | `HTTP/2 200` (chưa redirect 308 → đã thêm rule redirect trong `vercel.json`) | `PARTIAL` |
-| `GET https://nexoone.asia/domains` | `HTTP/2 200` (SPA rewrite hoạt động) | `VERIFIED` |
-| `GET https://nexoone.asia/api/config/public` | `HTTP 200` (đang chạy `V4.0.0`) | `VERIFIED` |
-| `GET https://nexoone.asia/api/domain-check?domain=google.com` | `HTTP 200` (RDAP/DoH live) | `VERIFIED` |
-| `GET https://nexoone.asia/api/auth/facebook/status` | `HTTP 200` | `VERIFIED` |
-| `GET https://nexoone.asia/api/health`, `/api/ops`, `/api/leads`, `/api/orders` | `HTTP 500 FUNCTION_INVOCATION_FAILED` (nghi do thiếu `engines.node >=22` cho `firebase-admin@14.7.0`; đã vá `package.json`, cần push V4.0.1 & kiểm tra Vercel logs) | `FAILED` |
-
-## 3. Hạng mục chưa xác minh live (KHÔNG đánh dấu Verified)
-- **Live Browser UAT (J01–J15 & A01–A15)** sau khi vá HTTP 500 API → `BLOCKED_OWNER_ACTION` (G17).
-- **Live Firestore Read Probe** (`GET /api/health?probe=db` trên Vercel) → `BLOCKED_OWNER_ACTION` (G16).
-- **Live PayOS & Webhook** → `BLOCKED_OWNER_ACTION` (G18).
-- **GitHub Actions CI & 13 Firestore Emulator Tests** trên commit V4.0.1 → `BLOCKED_OWNER_ACTION`.
+## 2. Xác minh Live trên Vercel (`BLOCKED_OWNER_ACTION`)
+- Chưa push `V4.0.2` từ workspace lên `https://github.com/taminhnghia/NEXOONE-ASIA`.
+- Sau khi push và cập nhật `bun.lock` (`bun install`), cần kiểm tra lại toàn bộ endpoint trong `docs/PRODUCTION_RUNTIME_VERIFICATION.md` và xác nhận Runtime Logs **không còn `ERR_REQUIRE_ESM`**.

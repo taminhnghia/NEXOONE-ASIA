@@ -3,6 +3,7 @@ import { applyApiSecurityHeaders, checkRateLimit, getClientIp, parseJsonBody } f
 import { requireAuth, resolveActor } from '../lib/auth.js';
 import { isGlobalAdminActor, rejectSpoofedRoleClaim } from '../lib/authorization.js';
 import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js';
+import { ensureFirebaseAdminInitialized } from '../lib/firebaseAdmin.js';
 import { hasPermission } from '../lib/permissions.js';
 import { parseDocIdParam } from '../lib/validation.js';
 import {
@@ -239,6 +240,7 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    await ensureFirebaseAdminInitialized();
     if (await handlePaymentAction(action, req, res, requestId)) {
       return;
     }

@@ -61,6 +61,12 @@ jobs:
           test ! -e dist/assets/aistudio
           test "$(find api -type f \( -name '*.ts' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) | wc -l)" -le 12
 
+      - name: Node.js ESM/CJS runtime smoke check (strict ERR_REQUIRE_ESM guard)
+        run: |
+          node scripts/runtime-smoke-check.mjs
+          node --no-experimental-require-module scripts/runtime-smoke-check.mjs
+          npx tsx scripts/runtime-smoke-check.mjs
+
       - name: Firestore Emulator rules tests (isolated, no production secrets)
         env:
           REQUIRE_FIRESTORE_EMULATOR: "1"

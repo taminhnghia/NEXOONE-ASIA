@@ -4,7 +4,7 @@ import {
   getServerPaymentFeatureFlags,
   isValidPayOsMerchantAccountNumber,
 } from '../envConfig.js';
-import { getAdminDb, getFirebaseAdminStatus } from '../lib/firebaseAdmin.js';
+import { getFirebaseConfigStatus } from '../lib/firebaseConfig.js';
 import {
   EMAIL_DNS_REQUIREMENTS,
   EMAIL_TEMPLATE_REGISTRY,
@@ -127,7 +127,7 @@ function findMissingEnvVars(names: string[]): string[] {
  */
 export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
   const ints = getServerIntegrationBooleans();
-  const fbStatus = getFirebaseAdminStatus();
+  const fbStatus = getFirebaseConfigStatus();
   const emailCfg = getEmailProviderConfig();
 
   const dbWarning =
@@ -226,7 +226,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
   const cfg = getPublicRuntimeConfig();
   const ints = getServerIntegrationBooleans();
   const payFlags = getServerPaymentFeatureFlags();
-  const fbStatus = getFirebaseAdminStatus();
+  const fbStatus = getFirebaseConfigStatus();
   const emailCfg = getEmailProviderConfig();
   const checkedAt = cfg.checkedAt;
 
@@ -567,7 +567,7 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
 }> {
   const checkedAt = new Date().toISOString();
   const ints = getServerIntegrationBooleans();
-  const fbStatus = getFirebaseAdminStatus();
+  const fbStatus = getFirebaseConfigStatus();
 
   switch (testKey) {
     case 'firebase_admin':
@@ -584,7 +584,8 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
           checkedAt,
         };
       }
-      const db = getAdminDb();
+      const { getAdminDbAsync } = await import('../lib/firebaseAdmin.js');
+      const db = await getAdminDbAsync();
       if (!db) {
         return { testKey, ok: false, status: 'FAILED', message: 'Không khởi tạo được Admin Firestore handle.', checkedAt };
       }

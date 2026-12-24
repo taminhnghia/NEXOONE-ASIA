@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
+import { serverLogger } from './logger.js';
 
 export type ApiErrorCode =
   | 'VALIDATION_ERROR'
@@ -139,6 +140,13 @@ export function sendError(
     });
     return;
   }
+
+  serverLogger.error('api_unhandled_error', {
+    requestId,
+    errorName: error instanceof Error ? error.name : typeof error,
+    errorCode: (error as { code?: string })?.code || 'UNKNOWN',
+    message: rawMsg.slice(0, 300),
+  });
 
   res.status(500).json({
     ok: false,
