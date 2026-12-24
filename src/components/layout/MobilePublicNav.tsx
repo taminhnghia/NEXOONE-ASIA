@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 import { NexoLogo } from '../common/NexoLogo';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 import { useDict } from '../../data/translations';
 import type { CurrencyCode, Locale } from '../../types';
 
@@ -229,6 +230,7 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
                   <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </div>
+              <PWAInstallButton fullWidth alwaysShowGuide />
             </div>
 
             <nav className="flex-1 overflow-y-auto px-3 py-2.5 space-y-1.5">

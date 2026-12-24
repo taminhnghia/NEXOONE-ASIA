@@ -167,7 +167,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ area }) => {
 
             <div className="py-1">
               <Link
-                to="/account"
+                to={area === 'super_admin' ? '/admin/profile' : `/${area}/profile`}
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#344054] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800"
@@ -176,16 +176,16 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ area }) => {
                 <span>Hồ sơ tài khoản / Profile</span>
               </Link>
               <Link
-                to="/account/organization"
+                to={isPrivileged ? '/admin/settings' : `/${area}/profile?tab=company`}
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#344054] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800"
               >
                 <Settings className="w-3.5 h-3.5 text-[#667085]" />
-                <span>Cài đặt tài khoản / Settings</span>
+                <span>Cài đặt / Settings</span>
               </Link>
               <Link
-                to={isPrivileged ? '/admin/production-readiness' : '/account/organization'}
+                to={area === 'super_admin' ? '/admin/profile?tab=security' : `/${area}/profile?tab=security`}
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-2.5 px-3.5 py-2 text-xs text-[#344054] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800"

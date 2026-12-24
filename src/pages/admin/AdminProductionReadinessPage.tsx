@@ -244,7 +244,7 @@ const DEFAULT_SEVEN_GATES: LaunchGateRow[] = [
     title: 'Live Deployment & Domain Acceptance (J01–J15 / A01–A15)',
     mandatory: true,
     status: 'BLOCKED_OWNER_ACTION',
-    blockerReason: 'Cần xác nhận deploy V5.3.0 trên nexoone.asia, CI xanh, Logout toàn portal và redirect www → apex.',
+    blockerReason: 'Cần xác nhận deploy V5.3.2 trên nexoone.asia, CI xanh, Logout toàn portal và redirect www → apex.',
   },
   {
     gate: 'G18',
@@ -415,7 +415,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             <ShieldCheck className="w-4 h-4" /> Production Configuration Center · {readiness?.version || CLIENT_ENV.version}
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kích hoạt Thương mại &amp; Kiểm soát Ra mắt (V5.3.0)
+            Trung tâm Kích hoạt Thương mại &amp; Kiểm soát Ra mắt (V5.3.2)
           </h1>
           <p className="text-sm text-[#667085] dark:text-slate-400 mt-1 max-w-3xl">
             Commercial Activation Control Center: quản lý 18 hạng mục (CONFIGURED / OWNER_CONFIRMED / VERIFIED / OPTIONAL / BLOCKED_OWNER_ACTION), quy trình mở bán 8 bước, nhật ký phê duyệt, hướng dẫn rollback khẩn cấp và khóa an toàn 7 cổng thương mại. Không tự ý mở cờ thanh toán hay báo VERIFIED khi chưa có bằng chứng độc lập.

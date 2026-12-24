@@ -4,7 +4,7 @@ import { requireAuth, resolveActor } from '../lib/auth.js';
 import { isGlobalAdminActor, rejectSpoofedRoleClaim } from '../lib/authorization.js';
 import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js';
 import { ensureFirebaseAdminInitialized } from '../lib/firebaseAdmin.js';
-import { hasPermission } from '../lib/permissions.js';
+import { hasPermission, MODULE_PERMISSION_MATRIX } from '../lib/permissions.js';
 import { parseDocIdParam } from '../lib/validation.js';
 import { checkScopedRateLimit } from '../lib/monitoring.js';
 import {
@@ -494,6 +494,16 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
         return;
       }
       throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+    }
+
+    if (action === 'rbac_matrix') {
+      if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được xem ma trận phân quyền.');
+      }
+      sendSuccess(res, 200, { matrix: MODULE_PERMISSION_MATRIX, actorRole: actor.role }, requestId);
+      return;
     }
 
     await ensureFirebaseAdminInitialized();

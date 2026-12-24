@@ -171,7 +171,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       mandatory: true,
       status: 'BLOCKED_OWNER_ACTION',
       blockerReason:
-        'Cần push bản V5.3.0 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
+        'Cần push bản V5.3.2 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
     },
     {
       gate: 'G18',
@@ -588,7 +588,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['SENTRY_DSN'],
       missingEnvVars: findMissingEnvVars(['SENTRY_DSN']),
       consoleUrl: 'https://sentry.io',
-      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@5.3.0).',
+      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@5.3.2).',
       stepsVi: [
         'Owner đã thêm SENTRY_DSN trên Vercel Production (chỉ dùng phía máy chủ, không thêm VITE_ prefix).',
         'Chạy nút Kiểm tra an toàn để gửi event info thử nghiệm (không PII/secret) tới Sentry Store API.',
@@ -609,7 +609,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
       missingEnvVars: findMissingEnvVars(['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']),
       consoleUrl: 'https://console.upstash.com',
-      instructions: 'Tùy chọn tăng tốc sau này. Trong V5.3.0, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
+      instructions: 'Tùy chọn tăng tốc sau này. Trong V5.3.2, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
       stepsVi: [
         'Không bắt buộc cấu hình để mở bán thương mại giai đoạn đầu.',
         'Khi lưu lượng tăng cao, có thể tạo database Redis trên Upstash và thêm REST URL/Token.',

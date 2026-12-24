@@ -243,6 +243,10 @@ export function normalizeRole(raw: unknown): BusinessRole {
   if (typeof raw !== 'string') return 'guest';
   const v = raw.trim().toLowerCase();
   if (v === 'admin') return 'system_admin';
+  if (v === 'operations' || v === 'ops') return 'business_manager';
+  if (v === 'marketing') return 'content_editor';
+  if (v === 'sales') return 'sales_staff';
+  if (v === 'support') return 'customer_support';
   if (v === 'member' || v === 'customer') return 'individual_customer';
   if (v in ROLE_PERMISSIONS) return v as BusinessRole;
   return 'guest';
@@ -255,3 +259,121 @@ export function hasPermission(role: BusinessRole, permission: Permission): boole
 export function isStaffRole(role: BusinessRole): boolean {
   return STAFF_ROLES.includes(role);
 }
+
+export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export' | 'manage';
+
+export type ModuleKey =
+  | 'overview'
+  | 'commercial'
+  | 'operations'
+  | 'partners'
+  | 'finance'
+  | 'system'
+  | 'audit'
+  | 'account';
+
+export type MatrixRoleKey =
+  | 'super_admin'
+  | 'admin'
+  | 'operations'
+  | 'sales'
+  | 'finance'
+  | 'support'
+  | 'marketing'
+  | 'partner'
+  | 'affiliate'
+  | 'customer';
+
+export const MODULE_PERMISSION_MATRIX: Record<
+  MatrixRoleKey,
+  Partial<Record<ModuleKey, ReadonlyArray<PermissionAction>>>
+> = {
+  super_admin: {
+    overview: ['view', 'export', 'manage'],
+    commercial: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'manage'],
+    operations: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'manage'],
+    partners: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'manage'],
+    finance: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'manage'],
+    system: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'manage'],
+    audit: ['view', 'export'],
+    account: ['view', 'edit'],
+  },
+  admin: {
+    overview: ['view', 'export'],
+    commercial: ['view', 'create', 'edit', 'delete', 'approve', 'export', 'manage'],
+    operations: ['view', 'create', 'edit', 'approve', 'export', 'manage'],
+    partners: ['view', 'create', 'edit', 'approve', 'export', 'manage'],
+    finance: ['view', 'export'],
+    system: ['view', 'edit'],
+    audit: ['view'],
+    account: ['view', 'edit'],
+  },
+  operations: {
+    overview: ['view'],
+    commercial: ['view', 'edit'],
+    operations: ['view', 'create', 'edit', 'approve', 'manage'],
+    partners: ['view', 'edit'],
+    audit: ['view'],
+    account: ['view', 'edit'],
+  },
+  sales: {
+    overview: ['view'],
+    commercial: ['view', 'create', 'edit', 'export'],
+    operations: ['view', 'create'],
+    account: ['view', 'edit'],
+  },
+  finance: {
+    overview: ['view'],
+    commercial: ['view', 'export'],
+    partners: ['view', 'approve', 'export'],
+    finance: ['view', 'create', 'edit', 'approve', 'export', 'manage'],
+    audit: ['view', 'export'],
+    account: ['view', 'edit'],
+  },
+  support: {
+    overview: ['view'],
+    commercial: ['view'],
+    operations: ['view', 'create', 'edit'],
+    account: ['view', 'edit'],
+  },
+  marketing: {
+    overview: ['view'],
+    commercial: ['view', 'create', 'edit'],
+    account: ['view', 'edit'],
+  },
+  partner: {
+    commercial: ['view', 'create'],
+    partners: ['view', 'create', 'edit'],
+    account: ['view', 'edit'],
+  },
+  affiliate: {
+    partners: ['view', 'create'],
+    account: ['view', 'edit'],
+  },
+  customer: {
+    commercial: ['view', 'create'],
+    operations: ['view', 'create'],
+    account: ['view', 'edit'],
+  },
+};
+
+export function hasModuleAction(
+  role: MatrixRoleKey,
+  moduleKey: ModuleKey,
+  action: PermissionAction
+): boolean {
+  const allowed = MODULE_PERMISSION_MATRIX[role]?.[moduleKey];
+  return Boolean(allowed && allowed.includes(action));
+}
+
+/**
+ * Prevents non-super-admin actors from assigning or escalating to super_admin.
+ */
+export function canAssignRole(actorRole: BusinessRole, targetRole: string): boolean {
+  const normalizedTarget = targetRole.trim().toLowerCase();
+  if (normalizedTarget === 'super_admin') {
+    return actorRole === 'super_admin';
+  }
+  return actorRole === 'super_admin' || actorRole === 'system_admin';
+}
+

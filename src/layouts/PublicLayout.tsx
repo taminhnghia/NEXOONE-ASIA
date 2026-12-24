@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { NexoLogo } from '../components/common/NexoLogo';
 import { GlobalSearchModal } from '../components/common/GlobalSearchModal';
+import { PWAInstallButton } from '../components/common/PWAInstallButton';
 import { PageTransition, RouteLoadingFallback } from '../components/common/MotionPrimitives';
 import { MobilePublicNav } from '../components/layout/MobilePublicNav';
 import { useNexoStore } from '../stores/useNexoStore';
@@ -299,6 +300,9 @@ export const PublicLayout: React.FC = () => {
 
           {/* Right Actions */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden md:inline-flex">
+              <PWAInstallButton compact />
+            </span>
             <button
               type="button"
               onClick={() => setSearchOpen(true)}

@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastContainer } from './components/common/ToastContainer';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { DemoRoleSwitcher } from './components/common/DemoRoleSwitcher';
 import { AuthProvider } from './contexts/AuthContext';
 import { PublicLayout } from './layouts/PublicLayout';
@@ -155,6 +156,8 @@ const AdminProductionReadinessPage = lazyNamed(() => import('./pages/admin/Admin
 const AdminAutomationCenterPage = lazyNamed(() => import('./pages/admin/AdminAutomationCenterPage'), 'AdminAutomationCenterPage');
 const AdminDataQualityPage = lazyNamed(() => import('./pages/admin/AdminDataQualityPage'), 'AdminDataQualityPage');
 const AdminFinanceCenterPage = lazyNamed(() => import('./pages/admin/AdminFinanceCenterPage'), 'AdminFinanceCenterPage');
+const AdminSystemSettingsPage = lazyNamed(() => import('./pages/admin/AdminSystemSettingsPage'), 'AdminSystemSettingsPage');
+const GlobalAccountCenterPage = lazyNamed(() => import('./pages/account/GlobalAccountCenterPage'), 'GlobalAccountCenterPage');
 
 // Commercial Storefronts, Solutions & Marketplace (lazy-loaded)
 const DomainBulkSearchPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainBulkSearchPage');
@@ -244,33 +247,48 @@ const WORKSPACE_NAV: PortalNavItem[] = [
 ];
 
 const ADMIN_NAV: PortalNavItem[] = [
-  { label: 'Điều hành tổng quan', to: '/admin', icon: LayoutDashboard, end: true },
-  { label: 'Đơn hàng & Đợt TT', to: '/admin/orders', icon: ShoppingBag },
-  { label: 'Finance & Payment Center', to: '/admin/finance', icon: Wallet },
-  { label: 'Khách hàng & Tổ chức', to: '/admin/customers', icon: Users },
-  { label: 'Danh mục 120 dịch vụ', to: '/admin/catalog', icon: Package },
-  { label: 'Mã giảm giá', to: '/admin/coupons', icon: Tag },
-  { label: 'Partner Dashboard', to: '/admin/partner-dashboard', icon: TrendingUp },
-  { label: 'Hồ sơ đối tác', to: '/admin/partner-applications', icon: ClipboardList },
-  { label: 'Đối tác & Đối soát', to: '/admin/partners', icon: Award },
-  { label: 'Chính sách hoa hồng', to: '/admin/commission-rules', icon: Wallet },
-  { label: 'Service Network', to: '/admin/service-network', icon: Briefcase },
-  { label: 'Duyệt Marketplace', to: '/admin/marketplace/approvals', icon: Package },
-  { label: 'Listings Marketplace', to: '/admin/marketplace/listings', icon: Layers },
-  { label: 'Đơn hàng Marketplace', to: '/admin/marketplace/orders', icon: ShoppingBag },
-  { label: 'Phí & Quyết toán sàn', to: '/admin/marketplace/fees', icon: Wallet },
-  { label: 'Master Data V1.2.1', to: '/admin/master-data', icon: Database },
-  { label: 'Nhà cung cấp & PO', to: '/admin/suppliers', icon: Building2 },
-  { label: 'Lợi nhuận dự án', to: '/admin/profitability', icon: FileSpreadsheet },
-  { label: 'CMS Trang chủ', to: '/admin/cms', icon: LayoutTemplate },
-  { label: 'Nội dung & Tri thức', to: '/admin/content', icon: FileText },
-  { label: 'Tích hợp API', to: '/admin/integrations', icon: Plug },
-  { label: 'Automation Center', to: '/admin/automation', icon: Activity },
-  { label: 'Data Quality Center', to: '/admin/data-quality', icon: Database },
-  { label: 'Hệ thống & Demo DB', to: '/admin/system', icon: Activity },
-  { label: 'Commercial Launch', to: '/admin/commercial-launch', icon: ShieldCheck },
-  { label: 'Owner Action Center', to: '/admin/production-readiness', icon: ShieldCheck },
-  { label: 'Readiness Center', to: '/admin/system/readiness', icon: Activity },
+  // Overview
+  { group: 'Tổng quan', label: 'Điều hành tổng quan', to: '/admin', icon: LayoutDashboard, end: true },
+  { group: 'Tổng quan', label: 'Data Quality Center', to: '/admin/data-quality', icon: Database },
+
+  // Commercial
+  { group: 'Thương mại', label: 'Sản phẩm & Dịch vụ', to: '/admin/catalog', icon: Package },
+  { group: 'Thương mại', label: 'Đơn hàng & Đợt TT', to: '/admin/orders', icon: ShoppingBag },
+  { group: 'Thương mại', label: 'Khách hàng & Tổ chức', to: '/admin/customers', icon: Users },
+  { group: 'Thương mại', label: 'Mã giảm giá', to: '/admin/coupons', icon: Tag },
+  { group: 'Thương mại', label: 'CMS Trang chủ', to: '/admin/cms', icon: LayoutTemplate },
+  { group: 'Thương mại', label: 'Nội dung & Tri thức', to: '/admin/content', icon: FileText },
+
+  // Operations
+  { group: 'Vận hành', label: 'Service Network', to: '/admin/service-network', icon: Briefcase },
+  { group: 'Vận hành', label: 'Automation Center', to: '/admin/automation', icon: Activity },
+  { group: 'Vận hành', label: 'Listings Marketplace', to: '/admin/marketplace/listings', icon: Layers },
+  { group: 'Vận hành', label: 'Duyệt Marketplace', to: '/admin/marketplace/approvals', icon: Package },
+  { group: 'Vận hành', label: 'Đơn hàng Marketplace', to: '/admin/marketplace/orders', icon: ShoppingBag },
+
+  // Partner Network
+  { group: 'Đối tác', label: 'Partner Dashboard', to: '/admin/partner-dashboard', icon: TrendingUp },
+  { group: 'Đối tác', label: 'Hồ sơ đối tác', to: '/admin/partner-applications', icon: ClipboardList },
+  { group: 'Đối tác', label: 'Đối tác & Đối soát', to: '/admin/partners', icon: Award },
+  { group: 'Đối tác', label: 'Chính sách hoa hồng', to: '/admin/commission-rules', icon: Wallet },
+
+  // Finance
+  { group: 'Tài chính', label: 'Finance & Payment Center', to: '/admin/finance', icon: Wallet, financeOnly: true },
+  { group: 'Tài chính', label: 'Phí & Quyết toán sàn', to: '/admin/marketplace/fees', icon: Wallet, financeOnly: true },
+  { group: 'Tài chính', label: 'Nhà cung cấp & PO', to: '/admin/suppliers', icon: Building2, financeOnly: true },
+  { group: 'Tài chính', label: 'Lợi nhuận dự án', to: '/admin/profitability', icon: FileSpreadsheet, financeOnly: true },
+
+  // System
+  { group: 'Hệ thống', label: 'Cài đặt Hệ thống', to: '/admin/settings', icon: ShieldCheck },
+  { group: 'Hệ thống', label: 'Master Data', to: '/admin/master-data', icon: Database },
+  { group: 'Hệ thống', label: 'Tích hợp API', to: '/admin/integrations', icon: Plug },
+  { group: 'Hệ thống', label: 'Hệ thống & Audit Log', to: '/admin/system', icon: Activity, superAdminOnly: true },
+  { group: 'Hệ thống', label: 'Production Readiness', to: '/admin/production-readiness', icon: ShieldCheck },
+  { group: 'Hệ thống', label: 'Commercial Launch', to: '/admin/commercial-launch', icon: ShieldCheck },
+  { group: 'Hệ thống', label: 'Readiness Center', to: '/admin/system/readiness', icon: Activity },
+
+  // Account
+  { group: 'Tài khoản', label: 'Tài khoản của tôi', to: '/admin/profile', icon: Users },
 ];
 
 const SUPER_ADMIN_NAV: PortalNavItem[] = [
@@ -529,6 +547,7 @@ export function App() {
             <Route path="downloads" element={<CustomerDownloadsPage />} />
             <Route path="tickets" element={<CustomerTicketsPage />} />
             <Route path="organization" element={<CustomerOrganizationPage />} />
+            <Route path="profile" element={<GlobalAccountCenterPage />} />
           </Route>
 
           {/* Partner Portal */}
@@ -564,6 +583,7 @@ export function App() {
             <Route path="payouts" element={<PartnerWalletV11Page />} />
             <Route path="academy" element={<PartnerStoreAndTeamPage section="academy" />} />
             <Route path="sales-kit" element={<PartnerStoreAndTeamPage section="sales-kit" />} />
+            <Route path="profile" element={<GlobalAccountCenterPage />} />
           </Route>
 
           {/* Employee Workspace */}
@@ -583,6 +603,7 @@ export function App() {
             <Route path="tickets" element={<WorkspaceTicketsPage />} />
             <Route path="tasks" element={<WorkspaceTasksPage />} />
             <Route path="marketing" element={<WorkspaceMarketingPage />} />
+            <Route path="profile" element={<GlobalAccountCenterPage />} />
           </Route>
 
           {/* Admin Console */}
@@ -625,6 +646,8 @@ export function App() {
             <Route path="system/readiness" element={<AdminSystemReadinessPage />} />
             <Route path="production-readiness" element={<AdminProductionReadinessPage />} />
             <Route path="commercial-launch" element={<AdminProductionReadinessPage />} />
+            <Route path="settings" element={<AdminSystemSettingsPage />} />
+            <Route path="profile" element={<GlobalAccountCenterPage />} />
           </Route>
 
           {/* Super Admin Console */}
@@ -648,10 +671,12 @@ export function App() {
             <Route path="orders/:orderId" element={<AdminOrdersPage />} />
             <Route path="integrations" element={<AdminIntegrationsPage />} />
             <Route path="cms" element={<AdminCmsBuilderPage />} />
+            <Route path="profile" element={<GlobalAccountCenterPage />} />
           </Route>
         </Routes>
 
         <ToastContainer />
+        <OfflineIndicator />
         {CLIENT_ENV.showDemoRoleSwitcher && <DemoRoleSwitcher />}
       </BrowserRouter>
       </AuthProvider>

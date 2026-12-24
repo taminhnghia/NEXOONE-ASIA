@@ -4,6 +4,9 @@ import { Menu, X, Sun, Moon, ArrowLeft, ShieldAlert, Building2, LogOut, Loader2 
 import { NexoLogo } from '../components/common/NexoLogo';
 import { NotificationBell } from '../components/common/NotificationBell';
 import { AccountMenu } from '../components/common/AccountMenu';
+import { WorkspaceSwitcher } from '../components/common/WorkspaceSwitcher';
+import { PortalCommandSearch } from '../components/common/PortalCommandSearch';
+import { PWAInstallButton } from '../components/common/PWAInstallButton';
 import { PageTransition, RouteLoadingFallback } from '../components/common/MotionPrimitives';
 import { useNexoStore } from '../stores/useNexoStore';
 import { useAuth } from '../contexts/AuthContext';
@@ -14,6 +17,9 @@ export interface PortalNavItem {
   to: string;
   icon: React.ComponentType<{ className?: string }>;
   end?: boolean;
+  group?: string;
+  superAdminOnly?: boolean;
+  financeOnly?: boolean;
 }
 
 interface PortalLayoutProps {
@@ -171,27 +177,43 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                onClick={() => setSidebarOpen(false)}
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 text-sm rounded-md transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#EFF5FF] dark:bg-slate-800 text-[#155EEF] dark:text-[#60A5FA] font-medium'
-                      : 'text-[#344054] dark:text-slate-300 hover:bg-[#F7F9FC] dark:hover:bg-slate-800/60'
-                  }`
-                }
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </NavLink>
-            );
-          })}
+          {(() => {
+            const visibleItems = navItems.filter((item) => {
+              if (item.superAdminOnly && !roleDef.canAccessSuperAdmin) return false;
+              if (item.financeOnly && !roleDef.canViewCostPrice && !roleDef.canAccessSuperAdmin) return false;
+              return true;
+            });
+            let lastGroup = '';
+            return visibleItems.map((item) => {
+              const Icon = item.icon;
+              const showGroupHeader = Boolean(item.group && item.group !== lastGroup);
+              if (item.group) lastGroup = item.group;
+              return (
+                <React.Fragment key={`${item.group || 'g'}-${item.to}`}>
+                  {showGroupHeader && (
+                    <p className="px-3 pt-3.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#667085] dark:text-slate-400">
+                      {item.group}
+                    </p>
+                  )}
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    onClick={() => setSidebarOpen(false)}
+                    className={({ isActive }) =>
+                      `flex items-center gap-2.5 px-3 py-2 text-sm rounded-md transition-colors whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#EFF5FF] dark:bg-slate-800 text-[#155EEF] dark:text-[#60A5FA] font-medium'
+                          : 'text-[#344054] dark:text-slate-300 hover:bg-[#F7F9FC] dark:hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </NavLink>
+                </React.Fragment>
+              );
+            });
+          })()}
         </nav>
 
         <div className="p-3 border-t border-[#E4E7EC] dark:border-slate-800 space-y-1">
@@ -200,6 +222,9 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
               {member?.email || firebaseUser?.email}
             </p>
           )}
+          <div className="pb-1">
+            <PWAInstallButton fullWidth alwaysShowGuide />
+          </div>
           <Link
             to="/"
             onClick={() => setSidebarOpen(false)}
@@ -261,6 +286,9 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
                 </select>
               </div>
             )}
+
+            <PortalCommandSearch area={area} />
+            <WorkspaceSwitcher currentArea={area} />
 
             <button
               onClick={toggleDarkMode}
