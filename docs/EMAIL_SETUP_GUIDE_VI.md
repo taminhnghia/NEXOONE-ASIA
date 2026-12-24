@@ -1,10 +1,44 @@
-# HƯỚNG DẪN CẤU HÌNH EMAIL GIAO DỊCH (RESEND) — V5.0.0
+# HƯỚNG DẪN CẤU HÌNH EMAIL GIAO DỊCH (RESEND) — V5.1.0
 
-Hệ thống **NEXO ONE ASIA V5.0.0** đã tích hợp sẵn **18 mẫu email giao dịch song ngữ Việt / Anh (`locale: 'vi' | 'en'`)**, chống XSS (`escapeHtml`), chống gửi lặp (idempotency TTL 24h) và probe kiểm tra **chỉ đọc** (không tự ý gửi email thật).
+Hệ thống **NEXO ONE ASIA V5.1.0** sử dụng domain gửi **đã được Owner xác minh: `mail.nexoone.asia`**, tích hợp sẵn **18 mẫu email giao dịch song ngữ Việt / Anh (`locale: 'vi' | 'en'`)**, **Resend Webhook (9 sự kiện)** và **Email Center 360** (xem thêm `docs/RESEND_WEBHOOK_SETUP_VI.md`).
 
 ---
 
-## 1. Danh sách 18 mẫu email giao dịch
+## 1. Biến môi trường trên Vercel (KHÔNG ghi đè key đang chạy tốt)
+
+```env
+EMAIL_PROVIDER=resend
+EMAIL_PROVIDER_API_KEY=<re_xxxxxxxxxxxxxxxxx>
+EMAIL_FROM="NEXO ONE ASIA <noreply@mail.nexoone.asia>"
+EMAIL_REPLY_TO=<hop_thu_that_co_nguoi_truc>
+RESEND_WEBHOOK_SECRET=<whsec_xxxxxxxxxxxxxxxxx>
+```
+
+> Redeploy Vercel sau khi thêm hoặc cập nhật biến mới. Không dùng `VITE_` prefix cho secret.
+
+---
+
+## 2. Bản ghi DNS cho `mail.nexoone.asia`
+
+| Type | Host / Name | Value | Mục đích |
+|---|---|---|---|
+| `MX` / `TXT` | `send.mail` | Theo Resend Domains console | SPF & envelope return-path |
+| `TXT` | `resend._domainkey.mail` | `p=<DKIM_PUBLIC_KEY_TỪ_RESEND>` | DKIM cho `mail.nexoone.asia` |
+| `TXT` | `_dmarc` | `v=DMARC1; p=quarantine; rua=mailto:dmarc@nexoone.asia` | DMARC |
+
+*(Nếu dùng nhận thư Inbound trên `mail.nexoone.asia`, bật **Receiving** trong Resend và thêm MX inbound theo hướng dẫn trên Resend.)*
+
+---
+
+## 3. Webhook & Email Center 360
+
+- Endpoint: `POST https://nexoone.asia/api/ops?action=email_webhook&provider=resend`
+- Đủ 9 sự kiện: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.opened`, `email.clicked`, `email.failed`, `email.received`.
+- Bảo vệ: raw-body Svix HMAC-SHA256, replay guard ±5 phút, dedup bền vững, lọc tệp đính kèm nguy hiểm (≤10 MB).
+
+---
+
+## 4. Danh sách 18 mẫu email giao dịch
 
 1. `welcome` — Chào mừng tài khoản mới
 2. `email_verification` — Xác minh địa chỉ email
@@ -12,52 +46,23 @@ Hệ thống **NEXO ONE ASIA V5.0.0** đã tích hợp sẵn **18 mẫu email gi
 4. `quotation_confirmation` — Xác nhận yêu cầu báo giá
 5. `order_confirmation` — Xác nhận đơn hàng
 6. `payment_confirmation` — Xác nhận thanh toán thành công
-7. `payment_failure` — Thông báo thanh toán chưa thành công *(mới V5.0.0)*
+7. `payment_failure` — Thông báo thanh toán chưa thành công
 8. `service_activation` — Kích hoạt dịch vụ
-9. `domain_registration_confirmation` — Xác nhận đăng ký tên miền *(mới V5.0.0)*
-10. `domain_expiration_reminder` — Cảnh báo sắp hết hạn tên miền *(mới V5.0.0)*
+9. `domain_registration_confirmation` — Xác nhận đăng ký tên miền
+10. `domain_expiration_reminder` — Cảnh báo sắp hết hạn tên miền
 11. `renewal_reminder` — Nhắc gia hạn dịch vụ
-12. `invoice_notification` — Thông báo hóa đơn & chứng từ *(mới V5.0.0)*
-13. `refund_notification` — Thông báo xử lý hoàn tiền *(mới V5.0.0)*
+12. `invoice_notification` — Thông báo hóa đơn & chứng từ
+13. `refund_notification` — Thông báo xử lý hoàn tiền
 14. `support_ticket_update` — Cập nhật phiếu hỗ trợ
 15. `partner_registration` — Xác nhận đăng ký đối tác
-16. `partner_onboarding` — Hướng dẫn khởi động đối tác *(mới V5.0.0)*
+16. `partner_onboarding` — Hướng dẫn khởi động đối tác
 17. `affiliate_commission_update` — Cập nhật hoa hồng Affiliate
-18. `admin_alert` — Cảnh báo quản trị hệ thống *(mới V5.0.0)*
+18. `admin_alert` — Cảnh báo quản trị hệ thống
 
 ---
 
-## 2. Các bước thiết lập trên Resend
+## 5. Kiểm chứng an toàn
 
-1. Đăng nhập [Resend Console](https://resend.com) → **Domains** → **Add Domain** → nhập `nexoone.asia`.
-2. Thêm đầy đủ bản ghi DNS tại nhà quản lý tên miền của `nexoone.asia`:
-
-| Type | Host / Name | Value | Mục đích |
-|---|---|---|---|
-| `TXT` | `@` | `v=spf1 include:_spf.resend.com ~all` | SPF *(chỉ duy trì 1 bản ghi SPF duy nhất trên apex)* |
-| `TXT` | `resend._domainkey` | `p=<DKIM_PUBLIC_KEY_TỪ_RESEND>` | DKIM |
-| `TXT` | `_dmarc` | `v=DMARC1; p=none; rua=mailto:dmarc@nexoone.asia; pct=100` | DMARC *(14 ngày đầu dùng `p=none`, sau đó nâng lên `p=quarantine` / `p=reject`)* |
-
-3. Chờ trạng thái domain trên Resend chuyển sang **Verified**.
-4. Vào **API Keys** → tạo key chỉ có quyền **Sending access** cho domain `nexoone.asia`.
-
----
-
-## 3. Nạp biến môi trường trên Vercel
-
-```env
-EMAIL_PROVIDER=resend
-EMAIL_PROVIDER_API_KEY=<re_xxxxxxxxxxxxxxxxx>
-EMAIL_FROM="NEXO ONE ASIA <noreply@nexoone.asia>"
-EMAIL_REPLY_TO="support@nexoone.asia"
-```
-
-> Redeploy Vercel sau khi lưu biến môi trường.
-
----
-
-## 4. Kiểm chứng an toàn sau khi cấu hình
-
-1. Vào `/admin/production-readiness` → thẻ **Resend Email** → nhấn kiểm tra an toàn (read-only probe gọi API Resend không gửi email).
-2. Xem trước cả hai ngôn ngữ `vi` và `en` tại `/api/ops?action=email_templates` hoặc tab Email Preview trong Admin.
-3. Chỉ gửi thử nghiệm thật tới hộp thư kiểm soát của chủ sở hữu (`taminhnghia.com@gmail.com`) khi đã chủ động xác nhận.
+1. Mở `/admin/production-readiness` → kiểm tra 3 thẻ **`resend`**, **`resend_inbound`**, **`resend_webhook`**.
+2. Kiểm tra `/api/ops?action=email_templates` trả `"verifiedDomain": "mail.nexoone.asia"`.
+3. Test gửi webhook từ Resend Console → xác nhận HTTP `200`.

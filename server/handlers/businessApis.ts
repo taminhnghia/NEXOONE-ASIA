@@ -1,7 +1,6 @@
 import type { Request, Response } from 'express';
 import {
   applyApiSecurityHeaders,
-  checkRateLimit,
   getClientIp,
   parseJsonBody,
   sanitizeIdempotencyKey,
@@ -11,6 +10,7 @@ import { rejectSpoofedRoleClaim } from '../lib/authorization.js';
 import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js';
 import { ensureFirebaseAdminInitialized } from '../lib/firebaseAdmin.js';
 import { serverLogger } from '../lib/logger.js';
+import { checkScopedRateLimit, type RateLimitScope } from '../lib/monitoring.js';
 import {
   contactInputSchema,
   createOrderInputSchema,
@@ -42,9 +42,14 @@ import {
   updateTicketRecord,
 } from '../services/businessService.js';
 
-function enforceRateLimit(req: Request, res: Response, scope: string, max: number, requestId: string): boolean {
+async function enforceRateLimit(
+  req: Request,
+  res: Response,
+  scope: RateLimitScope,
+  requestId: string
+): Promise<boolean> {
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`${scope}:${ip}`, max, 60_000);
+  const rl = await checkScopedRateLimit(scope, ip);
   if (!rl.allowed) {
     res.setHeader('Retry-After', String(rl.resetInSec));
     sendError(
@@ -74,7 +79,7 @@ export async function contactHandler(req: Request, res: Response): Promise<void>
     if (req.method !== 'POST') {
       throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
     }
-    if (!enforceRateLimit(req, res, 'contact', 10, requestId)) return;
+    if (!(await enforceRateLimit(req, res, 'contact', requestId))) return;
 
     const body = parseJsonBody(req);
     if (typeof body.website === 'string' && body.website.trim().length > 0) {
@@ -146,7 +151,7 @@ export async function leadsHandler(req: Request, res: Response): Promise<void> {
     }
 
     if (req.method === 'POST') {
-      if (!enforceRateLimit(req, res, 'leads', 15, requestId)) return;
+      if (!(await enforceRateLimit(req, res, 'leads', requestId))) return;
       const body = parseJsonBody(req);
       rejectSpoofedRoleClaim(body);
       const parsed = leadInputSchema.safeParse(body);
@@ -219,7 +224,7 @@ export async function quotesHandler(req: Request, res: Response): Promise<void> 
     }
 
     if (req.method === 'POST') {
-      if (!enforceRateLimit(req, res, 'quotes', 15, requestId)) return;
+      if (!(await enforceRateLimit(req, res, 'quotes', requestId))) return;
       const body = parseJsonBody(req);
       rejectSpoofedRoleClaim(body);
       const parsed = createQuoteInputSchema.safeParse(body);
@@ -296,7 +301,7 @@ export async function ordersHandler(req: Request, res: Response): Promise<void> 
     }
 
     if (req.method === 'POST') {
-      if (!enforceRateLimit(req, res, 'orders', 15, requestId)) return;
+      if (!(await enforceRateLimit(req, res, 'checkout', requestId))) return;
       const body = parseJsonBody(req);
       rejectSpoofedRoleClaim(body);
       const parsed = createOrderInputSchema.safeParse(body);
@@ -372,7 +377,7 @@ export async function ticketsHandler(req: Request, res: Response): Promise<void>
     }
 
     if (req.method === 'POST') {
-      if (!enforceRateLimit(req, res, 'tickets', 15, requestId)) return;
+      if (!(await enforceRateLimit(req, res, 'public_api', requestId))) return;
       const actor = await requireAuth(req);
       const body = parseJsonBody(req);
       rejectSpoofedRoleClaim(body);

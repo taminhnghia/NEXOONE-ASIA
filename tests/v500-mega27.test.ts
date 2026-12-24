@@ -44,7 +44,7 @@ function createMockRes() {
   return { res, getStatus: () => statusCode, getBody: () => body };
 }
 
-describe('Super Mega Prompt 27–29 Final (V5.0.0) — Commercial Production Readiness', () => {
+describe('Super Mega Prompt 27–29 Final (V5.1.0) — Commercial Production Readiness', () => {
   const envSnapshot = { ...process.env };
 
   afterEach(() => {
@@ -54,15 +54,15 @@ describe('Super Mega Prompt 27–29 Final (V5.0.0) — Commercial Production Rea
     Object.assign(process.env, envSnapshot);
   });
 
-  it('synchronizes V5.0.0, preserves V4.0.2 runtime guards, and keeps Vercel API budget <= 12', () => {
-    expect(CLIENT_ENV.version).toBe('V5.0.0');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V5.0.0');
-    expect(getPublicRuntimeConfig().version).toBe('V5.0.0');
+  it('synchronizes V5.1.0, preserves V4.0.2 runtime guards, and keeps Vercel API budget <= 12', () => {
+    expect(CLIENT_ENV.version).toBe('V5.1.0');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V5.1.0');
+    expect(getPublicRuntimeConfig().version).toBe('V5.1.0');
 
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
     ) as { version: string; dependencies: Record<string, string> };
-    expect(pkg.version).toBe('5.0.0');
+    expect(pkg.version).toBe('5.1.0');
     expect(pkg.dependencies['firebase-admin']).toMatch(/^13\./);
 
     const apiFiles = fs
@@ -153,13 +153,16 @@ describe('Super Mega Prompt 27–29 Final (V5.0.0) — Commercial Production Rea
     expect(sentry.reason).toBe('NOT_CONFIGURED');
   });
 
-  it('exposes 15 readiness cards, never marks env-only secrets as VERIFIED, and enforces 7 launch locks', async () => {
+  it('exposes 18 readiness cards, never marks env-only secrets as VERIFIED, and enforces 7 launch locks', async () => {
     process.env.WEBHOOK_SIGNING_SECRET = 'FAKE_WEBHOOK_SECRET_DO_NOT_LEAK_500';
     process.env.PAYOS_CHECKSUM_KEY = 'FAKE_PAYOS_CHECKSUM_500';
 
     const summary = buildProductionReadinessSummary();
-    expect(summary.counts.total).toBe(15);
+    expect(summary.counts.total).toBe(18);
     const ids = summary.integrations.map((i) => i.id);
+    expect(ids).toContain('resend_inbound');
+    expect(ids).toContain('resend_webhook');
+    expect(ids).toContain('automation_scheduler');
     expect(ids).toContain('webhook');
     expect(ids).toContain('backup_recovery');
     expect(ids).toContain('legal_commercial');

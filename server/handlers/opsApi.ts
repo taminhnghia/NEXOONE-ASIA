@@ -6,15 +6,29 @@ import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js
 import { ensureFirebaseAdminInitialized } from '../lib/firebaseAdmin.js';
 import { hasPermission } from '../lib/permissions.js';
 import { parseDocIdParam } from '../lib/validation.js';
+import { checkScopedRateLimit } from '../lib/monitoring.js';
 import {
   EMAIL_DNS_REQUIREMENTS,
   EMAIL_TEMPLATE_REGISTRY,
   getEmailProviderConfig,
   getEmailTemplateByKey,
+  getEmailThreadDetail,
   listEmailDeliveryLogs,
+  listEmailInboxThreads,
+  processResendWebhookEvent,
   renderEmailTemplate,
+  replyToEmailThread,
+  updateEmailThreadMeta,
+  VERIFIED_RESEND_DOMAIN,
+  type EmailFolder,
   type EmailTemplateKey,
 } from '../services/emailService.js';
+import {
+  listSchedulerStatus,
+  runScheduledJobs,
+  verifyCronAuthorization,
+  type ScheduledJobCode,
+} from '../services/automationScheduler.js';
 import {
   buildProductionReadinessSummary,
   runSafeReadinessTest,
@@ -39,9 +53,12 @@ const ALLOWED_SAFE_TEST_KEYS = new Set<SafeTestKey>([
   'payos',
   'webhook',
   'resend',
+  'resend_inbound',
+  'resend_webhook',
   'dns_https',
   'sentry',
   'upstash',
+  'automation_scheduler',
   'einvoice',
   'domain_registrar',
   'backup_recovery',
@@ -92,16 +109,73 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
 
     if (action === 'automation_templates') {
       if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const sched = listSchedulerStatus();
       sendSuccess(
         res,
         200,
         {
           templates: AUTOMATION_WORKFLOW_TEMPLATES_20,
-          schedulerStatus: 'not_configured',
+          schedulerStatus: sched.cronSecretConfigured ? 'configured_unverified' : 'not_configured',
+          schedule: sched.schedule,
+          jobCount: sched.jobCount,
           count: AUTOMATION_WORKFLOW_TEMPLATES_20.length,
         },
         requestId
       );
+      return;
+    }
+
+    if (action === 'automation_scheduler') {
+      if (req.method === 'GET') {
+        const actor = await requireAuth(req);
+        if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+          throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được xem trạng thái scheduler.');
+        }
+        sendSuccess(res, 200, listSchedulerStatus(), requestId);
+        return;
+      }
+      if (req.method === 'POST') {
+        const actor = await requireAuth(req);
+        if (!isGlobalAdminActor(actor)) {
+          throw new AppError(403, 'FORBIDDEN', 'Chỉ Super Admin / Admin mới được chạy scheduler thủ công.');
+        }
+        const body = parseJsonBody(req);
+        rejectSpoofedRoleClaim(body);
+        const jobCode = typeof body.jobCode === 'string' && body.jobCode.trim()
+          ? (body.jobCode.trim() as ScheduledJobCode)
+          : undefined;
+        const result = await runScheduledJobs({
+          trigger: 'manual_admin',
+          actor: actor.email || actor.uid,
+          jobCode,
+        });
+        sendSuccess(res, 200, result, requestId);
+        return;
+      }
+      throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+    }
+
+    if (action === 'automation_cron') {
+      if (req.method !== 'GET' && req.method !== 'POST') {
+        throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      }
+      const auth = verifyCronAuthorization(
+        typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
+      );
+      if (!auth.ok) {
+        throw new AppError(
+          auth.code === 'NOT_CONFIGURED' ? 503 : 401,
+          auth.code === 'NOT_CONFIGURED' ? 'SECRET_NOT_CONFIGURED' : 'UNAUTHENTICATED',
+          auth.code === 'NOT_CONFIGURED'
+            ? 'Chưa cấu hình CRON_SECRET trên máy chủ.'
+            : 'Xác thực Cron Bearer token không hợp lệ.'
+        );
+      }
+      const result = await runScheduledJobs({
+        trigger: 'cron',
+        actor: 'vercel_cron',
+      });
+      sendSuccess(res, 200, result, requestId);
       return;
     }
 
@@ -160,6 +234,7 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
           provider: emailCfg.provider,
           configured: emailCfg.configured,
           fromDomain: emailCfg.fromDomain,
+          verifiedDomain: VERIFIED_RESEND_DOMAIN,
           maxRetryAttempts: emailCfg.maxRetryAttempts,
           templates: EMAIL_TEMPLATE_REGISTRY,
           dnsRequirements: EMAIL_DNS_REQUIREMENTS,
@@ -167,6 +242,134 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
         },
         requestId
       );
+      return;
+    }
+
+    if (action === 'email_webhook') {
+      if (req.method !== 'POST') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const provider = typeof req.query?.provider === 'string' ? req.query.provider.trim().toLowerCase() : '';
+      if (provider !== 'resend') {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Provider webhook chưa được hỗ trợ (dùng provider=resend).');
+      }
+      const rl = await checkScopedRateLimit('webhook_provider', `resend:${getClientIp(req)}`);
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.resetInSec));
+        throw new AppError(429, 'RATE_LIMITED', 'Quá nhiều yêu cầu webhook Resend.');
+      }
+      const rawBody =
+        typeof (req as unknown as { rawBody?: unknown }).rawBody === 'string' ||
+        Buffer.isBuffer((req as unknown as { rawBody?: unknown }).rawBody)
+          ? (req as unknown as { rawBody: string | Buffer }).rawBody
+          : typeof req.body === 'string'
+            ? req.body
+            : JSON.stringify(req.body || {});
+      const outcome = await processResendWebhookEvent({
+        rawBody,
+        svixId: typeof req.headers['svix-id'] === 'string' ? req.headers['svix-id'] : undefined,
+        svixTimestamp: typeof req.headers['svix-timestamp'] === 'string' ? req.headers['svix-timestamp'] : undefined,
+        svixSignature: typeof req.headers['svix-signature'] === 'string' ? req.headers['svix-signature'] : undefined,
+      });
+      if (!outcome.ok) {
+        const mappedCode =
+          outcome.code === 'WEBHOOK_SECRET_NOT_CONFIGURED'
+            ? 'SECRET_NOT_CONFIGURED'
+            : outcome.code === 'MISSING_SIGNATURE_HEADERS'
+              ? 'MISSING_SIGNATURE'
+              : outcome.code === 'TIMESTAMP_OUT_OF_WINDOW'
+                ? 'TIMESTAMP_OUT_OF_WINDOW'
+                : outcome.code === 'INVALID_SIGNATURE'
+                  ? 'INVALID_SIGNATURE'
+                  : outcome.code === 'INVALID_JSON'
+                    ? 'INVALID_PAYLOAD'
+                    : 'INVALID_EVENT_PAYLOAD';
+        throw new AppError(outcome.httpStatus, mappedCode, outcome.message);
+      }
+      sendSuccess(res, outcome.httpStatus, outcome, requestId);
+      return;
+    }
+
+    if (action === 'email_inbox') {
+      if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được truy cập hộp thư Email Center 360.');
+      }
+      const rawFolder = typeof req.query?.folder === 'string' ? req.query.folder.trim().toLowerCase() : 'all';
+      const folder: EmailFolder | 'all' =
+        rawFolder === 'inbox' || rawFolder === 'sent' || rawFolder === 'failed' || rawFolder === 'archived'
+          ? rawFolder
+          : 'all';
+      const query = typeof req.query?.q === 'string' ? req.query.q : '';
+      const limit = Number(req.query?.limit ?? 50);
+      sendSuccess(res, 200, listEmailInboxThreads({ folder, query, limit }), requestId);
+      return;
+    }
+
+    if (action === 'email_inbound_detail') {
+      if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được xem nội dung email.');
+      }
+      const id = typeof req.query?.id === 'string' ? req.query.id.trim() : '';
+      const detail = id ? getEmailThreadDetail(id) : null;
+      if (!detail) {
+        throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy luồng hội thoại email.');
+      }
+      sendSuccess(res, 200, detail, requestId);
+      return;
+    }
+
+    if (action === 'email_status') {
+      if (req.method !== 'PATCH') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor)) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được cập nhật trạng thái hội thoại email.');
+      }
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const threadId = typeof body.threadId === 'string' ? body.threadId.trim() : '';
+      const rawFolder = typeof body.folder === 'string' ? body.folder.trim().toLowerCase() : undefined;
+      const folder: EmailFolder | undefined =
+        rawFolder === 'inbox' || rawFolder === 'sent' || rawFolder === 'failed' || rawFolder === 'archived'
+          ? rawFolder
+          : undefined;
+      const updated = updateEmailThreadMeta(threadId, {
+        folder,
+        unread: typeof body.unread === 'boolean' ? body.unread : undefined,
+        customerId: typeof body.customerId === 'string' ? body.customerId : body.customerId === null ? null : undefined,
+        ticketId: typeof body.ticketId === 'string' ? body.ticketId : body.ticketId === null ? null : undefined,
+      });
+      if (!updated) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy luồng hội thoại email.');
+      sendSuccess(res, 200, updated, requestId);
+      return;
+    }
+
+    if (action === 'email_reply') {
+      if (req.method !== 'POST') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor)) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được gửi phản hồi email.');
+      }
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const threadId = typeof body.threadId === 'string' ? body.threadId.trim() : '';
+      const bodyText = typeof body.bodyText === 'string' ? body.bodyText : '';
+      const result = await replyToEmailThread({
+        threadId,
+        bodyText,
+        actorEmail: actor.email || actor.uid,
+      });
+      if (!result.ok) {
+        const isNotConfigured = result.status === 'NOT_CONFIGURED';
+        const isNotFound = result.reason.includes('Không tìm thấy');
+        throw new AppError(
+          isNotConfigured ? 503 : isNotFound ? 404 : 400,
+          isNotConfigured ? 'PROVIDER_NOT_CONFIGURED' : isNotFound ? 'NOT_FOUND' : 'VALIDATION_ERROR',
+          result.reason
+        );
+      }
+      sendSuccess(res, 200, result, requestId);
       return;
     }
 

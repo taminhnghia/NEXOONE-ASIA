@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express';
+import { getClientIp } from '../server/httpUtils.js';
+import { checkScopedRateLimit } from '../server/lib/monitoring.js';
 type DomainCheckStatus = 'available' | 'likely_available' | 'registered' | 'unknown';
 
 interface DomainCheckResponse {
@@ -340,6 +342,12 @@ async function performDomainCheck(domain: string, bypassCache: boolean): Promise
 export default async function domainCheck(req: Request, res: Response) {
   if (req.method !== 'GET') { res.status(405).end(); return; }
   res.setHeader('Cache-Control', 'no-store');
+  const rl = await checkScopedRateLimit('domain_check', getClientIp(req));
+  if (!rl.allowed) {
+    res.setHeader('Retry-After', String(rl.resetInSec));
+    res.status(429).json({ error: 'Bạn tra cứu tên miền quá nhanh. Vui lòng thử lại sau giây lát.' });
+    return;
+  }
   const domain = sanitizeDomain(req.query.domain);
   if (!domain) {
     res.status(400).json({ error: 'Tên miền không hợp lệ. Vui lòng nhập đúng định dạng (ví dụ: example.com).' });

@@ -1,53 +1,49 @@
-# NEXO ONE ASIA — SECURITY AUDIT (V5.0.0)
+# NEXO ONE ASIA — SECURITY AUDIT (V5.0.0 → V5.1.0)
 
-**Phiên bản:** `V5.0.0` · **Phạm vi:** Backend Serverless (12/12 files), Firebase Rules, Auth/RBAC, Email XSS, Order Lifecycle, Dependency Chain, Env & Logging.
+**Phiên bản:** `V5.1.0` · **Phạm vi:** Backend Serverless (`12/12` files), Firebase Rules, Auth/RBAC, Resend Webhook (Svix), Email Center 360, Automation Scheduler, Monitoring/Rate Limit, Dependency Chain.
 
 ---
 
-## 1. Dependency Chain & ESM/CJS Hardening
+## 1. Dependency Chain & CI Security Audit
 
-| Gói | Phiên bản V5.0.0 | Trạng thái | Ghi chú |
+| Gói | Phiên bản V5.1.0 | Trạng thái | Ghi chú |
 |---|---|---|---|
-| `firebase-admin` | `13.10.0` | `VERIFIED` | Ghim phiên bản tương thích CommonJS/ESM, tránh regression từ `14.7.0` |
+| `firebase-admin` | `13.10.0` | `VERIFIED` | Ghim tương thích CommonJS/ESM, tránh regression từ `14.7.0` |
 | `jwks-rsa` | `3.2.2` | `VERIFIED` | Kéo `jose@4.15.9` hỗ trợ dual CJS+ESM |
-| `jose` | `4.15.9` | `VERIFIED` | Kiểm chứng bằng `node --no-experimental-require-module` |
-
-**Lưu ý kiểm tra lỗ hổng (`npm audit`):** Workspace hiện không chứa `package-lock.json` (CI chuẩn dùng `bun.lock`). Chạy `bun audit` / `npm audit` sau khi đồng bộ lockfile trên máy chủ sở hữu hoặc GitHub Actions trước khi Go-Live.
-
----
-
-## 2. Kiểm soát xác thực & phân quyền (Auth & RBAC)
-
-- **Owner / Super Admin:** `taminhnghia.com@gmail.com` — bắt buộc `emailVerified == true` cả ở Client (`AuthContext.tsx`), Server (`server/lib/auth.ts`) và `firestore.rules`.
-- **Fail-closed mặc định:** Mọi endpoint nghiệp vụ (`/api/orders`, `/api/leads`, `/api/quotes`, `/api/tickets`, `/api/ops` mutating & `readiness_test`) trả về HTTP `401 UNAUTHENTICATED` khi thiếu/sai ID token.
-- **Role escalation protection:** Client không thể tự nâng quyền `role` hoặc `super_admin`.
-- **Readiness probes an toàn:** `POST /api/ops?action=readiness_test` yêu cầu quyền admin, chỉ kiểm tra trong danh sách allowlist 15 khóa, **không** gửi email thật, **không** tạo thanh toán thật, **không** ghi dữ liệu production.
+| `jose` | `4.15.9` | `VERIFIED` | Kiểm chứng 3 chế độ bằng `runtime-smoke-check.mjs` |
+| `bun audit --audit-level=high` | Trong `.github/workflows/ci.yml` | `IMPLEMENTED` / `PARTIAL` | Đã tích hợp vào CI; chưa chạy cục bộ do thiếu `bun.lock` |
 
 ---
 
-## 3. Zero-Secret & Error Redaction
+## 2. Kiểm soát xác thực, phân quyền & Cron
 
-- Không hardcode API keys, private keys, service account JSON hoặc webhook secret trong source code.
-- Lỗi chưa bắt được ghi log theo cấu trúc JSON (`api_unhandled_error`) chỉ gồm `requestId`, `code` và thông điệp đã lọc — không bao giờ trả stack trace hoặc env values về HTTP response.
-- Hook `reportServerErrorToSentry()` trong `server/lib/monitoring.ts` chỉ gửi metadata đã lọc (`requestId`, `route`, `code`, `message`) qua `fetch()` khi có `SENTRY_DSN`.
-- Env var existence **không** bao giờ được nâng thành `VERIFIED` trên `/admin/production-readiness`.
-
----
-
-## 4. Chống XSS, Replay & Gian lận giao dịch
-
-- **Email Templates (18 mẫu song ngữ VI/EN):** Tất cả biến nội suy đi qua `escapeHtml()` trong `renderEmailTemplate()`.
-- **Email Idempotency:** Deduplication TTL 24 giờ tránh gửi lặp giao dịch.
-- **Order Lifecycle 360:** Kiểm soát chuyển đổi hợp lệ giữa 11 trạng thái (`assertValidOrderTransition`).
-- **Pre-commercial Payment Lock:** Toàn bộ 6 cờ thanh toán (`PAYMENT_ENABLED`, `LIVE_PAYMENT_ENABLED`, `PAYMENT_SANDBOX_ENABLED`, `AUTO_REFUND_ENABLED`, `REAL_PAYOUT_ENABLED`, `AUTO_SETTLEMENT_ENABLED`) khóa cứng ở `false`.
-- **Honeypot & Input Validation:** `/api/contact` lọc bot bằng honeypot; các API nghiệp vụ validate payload bằng `zod`.
+- **Owner / Super Admin:** `taminhnghia.com@gmail.com` — bắt buộc `emailVerified == true` ở Client, Server và `firestore.rules`.
+- **Fail-closed mặc định:** `/api/orders`, `/api/leads`, `/api/quotes`, `/api/tickets`, `/api/ops?action=email_inbox`, `email_inbound_detail`, `email_status`, `email_reply`, `automation_scheduler`, `readiness_test` đều trả `HTTP 401 UNAUTHENTICATED` khi thiếu/sai token.
+- **Cron Endpoint (`automation_cron`):** Yêu cầu `Authorization: Bearer <CRON_SECRET>` so sánh hằng thời gian (`crypto.timingSafeEqual`); thiếu `CRON_SECRET` trả **`503 SECRET_NOT_CONFIGURED`**.
+- **Readiness Probes an toàn:** Allowlist **18 khóa** trên `/api/ops?action=readiness_test`, không gửi email/thanh toán thật, không trả secret.
 
 ---
 
-## 5. Rủi ro còn mở (Cần đóng trước khi Go-Live)
+## 3. Resend Webhook & Email Center 360 Security
 
-1. **`BLOCKED_OWNER_ACTION` — 13 Firestore Emulator Tests:** Cần chạy trên GitHub Actions (Java 21) sau khi commit `bun.lock`.
-2. **`BLOCKED_OWNER_ACTION` — Live Vercel Probe:** Xác nhận 0 lỗi `ERR_REQUIRE_ESM` sau khi push V5.0.0 lên `main`.
-3. **`PARTIAL` — Distributed Rate Limiting:** Đã có hook `checkDistributedRateLimit()` cho Upstash Redis; hiện đang fallback in-memory trên từng serverless instance cho tới khi nạp `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN`.
-4. **`NOT_CONFIGURED` — Sentry Live Alerting:** Cần nạp `SENTRY_DSN` trên Vercel để nhận cảnh báo lỗi thời gian thực.
-5. **`PARTIAL` — Dependency Security Audit:** Cần chạy audit trên lockfile canonical (`bun.lock`) trong CI.
+- **Raw-body Preservation:** `server.ts` giữ nguyên `req.rawBody` `Buffer` (giới hạn `256kb`).
+- **Xác thực Svix HMAC-SHA256:** Kiểm tra `svix-id`, `svix-timestamp`, `svix-signature` với `RESEND_WEBHOOK_SECRET`, so sánh `crypto.timingSafeEqual`.
+- **Chống Replay & Trùng lặp:** Từ chối timestamp lệch quá **±5 phút**; lưu `emailWebhookEvents` trên Firestore (fallback in-memory).
+- **Bảo vệ tệp đính kèm Inbound:** Giới hạn **10 MB**, chặn các đuôi nguy hiểm (`.exe`, `.bat`, `.cmd`, `.com`, `.scr`, `.msi`, `.dll`, `.js`, `.mjs`, `.cjs`, `.vbs`, `.ps1`, `.sh`, `.php`, `.py`, `.rb`, `.jar`, `.html`, `.htm`, `.svg`).
+- **Chống XSS:** Mọi biến nội suy trong 18 mẫu email đi qua `escapeHtml()`.
+
+---
+
+## 4. Monitoring, Rate Limiting & Zero-Secret
+
+- **Upstash Redis Scoped Rate Limiting:** 10 scope (`auth`, `domain_check`, `contact`, `leads`, `quotes`, `checkout`, `public_api`, `admin_action`, `ai_recommend`, `webhook_provider`), fallback `in_memory` khi chưa cấu hình.
+- **Sentry HTTP Store API:** Release `nexo-one-asia@5.1.0`, lọc sạch secret/token/header nhạy cảm trước khi gửi.
+- **Pre-commercial Locks:** Giữ nguyên `BUSINESS_MODE=precommercial`, `<meta name="robots" content="noindex, nofollow" />`, cả 6 cờ thanh toán = `false` và 7 cổng mở bán đang khóa.
+
+---
+
+## 5. Rủi ro còn mở trước Go-Live
+
+1. **`BLOCKED_OWNER_ACTION` — CI & Lockfile Audit:** Chạy `bun install`, commit `bun.lock` để thực thi `bun audit --audit-level=high` + 13 bài Firestore Emulator.
+2. **`BLOCKED_OWNER_ACTION` — Live Verification:** Chưa có kiểm chứng độc lập trên Production cho PayOS, Resend webhook (`mail.nexoone.asia`) và `/api/health?probe=db`.
+3. **`NOT_CONFIGURED` — Upstash Live, Sentry Live & `CRON_SECRET`:** Cần nạp trên Vercel Production trước khi mở thương mại.

@@ -29,7 +29,14 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(cookieParser());
-app.use(express.json({ limit: '64kb' }));
+app.use(
+  express.json({
+    limit: '256kb',
+    verify: (req, _res, buf) => {
+      (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+    },
+  })
+);
 
 // Global safe response headers (omit X-Frame-Options for AI Studio iframe preview)
 app.use((_req, res, next) => {

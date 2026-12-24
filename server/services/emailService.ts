@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { escapeHtml } from '../oauthHelpers.js';
 
 export type EmailTemplateKey =
@@ -283,27 +284,30 @@ export const EMAIL_TEMPLATE_REGISTRY: ReadonlyArray<EmailTemplateDefinition> = [
   },
 ];
 
+export const VERIFIED_RESEND_DOMAIN = 'mail.nexoone.asia';
+export const RECOMMENDED_EMAIL_FROM = 'NEXO ONE ASIA <noreply@mail.nexoone.asia>';
+
 export const EMAIL_DNS_REQUIREMENTS: ReadonlyArray<EmailDnsRecord> = [
   {
     type: 'TXT',
-    host: '@',
-    value: 'v=spf1 include:_spf.resend.com ~all',
+    host: 'send.mail',
+    value: 'v=spf1 include:amazonses.com ~all',
     purpose: 'SPF',
-    noteVi: 'Thay include phù hợp nhà cung cấp thực tế (Resend/SendGrid/Google Workspace). Chỉ duy trì một bản ghi SPF duy nhất trên apex.',
+    noteVi: 'Bản ghi SPF của Resend cho subdomain mail.nexoone.asia (đã xác minh bởi chủ sở hữu; giữ nguyên cấu hình Resend Console).',
   },
   {
     type: 'TXT',
-    host: 'resend._domainkey',
-    value: 'p=<DKIM_PUBLIC_KEY_FROM_PROVIDER_CONSOLE>',
+    host: 'resend._domainkey.mail',
+    value: 'p=<DKIM_PUBLIC_KEY_FROM_RESEND_CONSOLE>',
     purpose: 'DKIM',
-    noteVi: 'Sao chép giá trị khóa công khai chính xác từ Resend / SendGrid Console sau khi xác minh domain nexoone.asia.',
+    noteVi: 'Khóa công khai DKIM của subdomain mail.nexoone.asia từ Resend Console.',
   },
   {
     type: 'TXT',
     host: '_dmarc',
-    value: 'v=DMARC1; p=quarantine; rua=mailto:dmarc@nexoone.asia; pct=100; adkim=s; aspf=s',
+    value: 'v=DMARC1; p=quarantine; rua=mailto:dmarc@nexoone.asia; pct=100; adkim=r; aspf=r',
     purpose: 'DMARC',
-    noteVi: 'Khởi đầu bằng p=none trong 14 ngày để giám sát báo cáo, sau đó nâng lên p=quarantine hoặc p=reject.',
+    noteVi: 'Bắt đầu với p=none trong 14 ngày để giám sát báo cáo, sau đó nâng lên p=quarantine hoặc p=reject.',
   },
 ];
 
@@ -832,3 +836,543 @@ export async function dispatchTransactionalEmail(input: {
     logId,
   };
 }
+
+// ============================================================================
+// V5.1.0 RESEND WEBHOOK (SVIX) & EMAIL CENTER 360 (INBOUND + THREADS)
+// ============================================================================
+
+export type ResendWebhookEventType =
+  | 'email.sent'
+  | 'email.delivered'
+  | 'email.delivery_delayed'
+  | 'email.bounced'
+  | 'email.complained'
+  | 'email.failed'
+  | 'email.opened'
+  | 'email.clicked'
+  | 'email.received';
+
+export const SUPPORTED_RESEND_WEBHOOK_EVENTS: ReadonlySet<ResendWebhookEventType> = new Set([
+  'email.sent',
+  'email.delivered',
+  'email.delivery_delayed',
+  'email.bounced',
+  'email.complained',
+  'email.failed',
+  'email.opened',
+  'email.clicked',
+  'email.received',
+]);
+
+export type EmailFolder = 'inbox' | 'sent' | 'failed' | 'archived';
+
+export interface EmailAttachmentMeta {
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  safe: boolean;
+  blockedReason: string | null;
+}
+
+export interface EmailThreadMessage {
+  id: string;
+  threadId: string;
+  direction: 'inbound' | 'outbound';
+  fromAddress: string;
+  toAddress: string;
+  subject: string;
+  textPreview: string;
+  sanitizedHtml: string | null;
+  status: string;
+  providerEmailId: string | null;
+  attachments: EmailAttachmentMeta[];
+  createdAt: string;
+}
+
+export interface EmailConversationThread {
+  id: string;
+  folder: EmailFolder;
+  subject: string;
+  counterpartyEmail: string;
+  counterpartyMasked: string;
+  unread: boolean;
+  lastEventType: string;
+  customerId: string | null;
+  ticketId: string | null;
+  messageCount: number;
+  updatedAt: string;
+  createdAt: string;
+  messages: EmailThreadMessage[];
+}
+
+export interface ResendWebhookEventRecord {
+  svixId: string;
+  eventType: string;
+  providerEmailId: string | null;
+  receivedAt: string;
+  storageBackend: 'firestore' | 'in_memory_fallback';
+}
+
+const gEmail360 = globalThis as typeof globalThis & {
+  __nexoEmailThreads?: Map<string, EmailConversationThread>;
+  __nexoResendWebhookEvents?: Map<string, ResendWebhookEventRecord>;
+};
+
+const emailThreads: Map<string, EmailConversationThread> =
+  gEmail360.__nexoEmailThreads ?? new Map<string, EmailConversationThread>();
+gEmail360.__nexoEmailThreads = emailThreads;
+
+const webhookEventStore: Map<string, ResendWebhookEventRecord> =
+  gEmail360.__nexoResendWebhookEvents ?? new Map<string, ResendWebhookEventRecord>();
+gEmail360.__nexoResendWebhookEvents = webhookEventStore;
+
+const BLOCKED_ATTACHMENT_EXTENSIONS = new Set([
+  '.exe', '.bat', '.cmd', '.com', '.scr', '.msi', '.dll', '.js', '.mjs', '.cjs',
+  '.vbs', '.ps1', '.sh', '.php', '.py', '.rb', '.jar', '.html', '.htm', '.svg',
+]);
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const WEBHOOK_REPLAY_TOLERANCE_SEC = 300; // ±5 minutes
+
+export function isResendWebhookSecretConfigured(): boolean {
+  const s = (process.env.RESEND_WEBHOOK_SECRET || '').trim();
+  return s.length >= 12 && !s.toUpperCase().includes('PLACEHOLDER') && !s.toUpperCase().startsWith('MY_');
+}
+
+export function validateAttachmentSecurity(raw: {
+  filename?: string;
+  contentType?: string;
+  sizeBytes?: number;
+}): EmailAttachmentMeta {
+  const filename = String(raw.filename || 'unnamed').replace(/[^\w.\- ()]/g, '_').slice(0, 120);
+  const contentType = String(raw.contentType || 'application/octet-stream').slice(0, 100);
+  const sizeBytes = Math.max(0, Number(raw.sizeBytes || 0));
+  const dotIdx = filename.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? filename.slice(dotIdx).toLowerCase() : '';
+
+  if (BLOCKED_ATTACHMENT_EXTENSIONS.has(ext)) {
+    return { filename, contentType, sizeBytes, safe: false, blockedReason: `Phần mở rộng ${ext} bị chặn để đảm bảo an toàn.` };
+  }
+  if (sizeBytes > MAX_ATTACHMENT_BYTES) {
+    return { filename, contentType, sizeBytes, safe: false, blockedReason: 'Dung lượng tệp vượt quá giới hạn 10 MB.' };
+  }
+  return { filename, contentType, sizeBytes, safe: true, blockedReason: null };
+}
+
+/**
+ * Verifies Resend (Svix) webhook signature strictly against the original raw request body.
+ * Supports whsec_<base64> signing secrets, multiple comma/space-separated v1 signatures,
+ * constant-time comparison, and ±5 minute replay protection.
+ */
+export function verifyResendWebhookSignature(params: {
+  rawBody: string | Buffer;
+  svixId: string | undefined;
+  svixTimestamp: string | undefined;
+  svixSignature: string | undefined;
+  secretOverride?: string;
+  nowSecOverride?: number;
+}): { ok: boolean; code: string; reason: string } {
+  const secretRaw = (params.secretOverride ?? process.env.RESEND_WEBHOOK_SECRET ?? '').trim();
+  if (!secretRaw || secretRaw.length < 12) {
+    return { ok: false, code: 'WEBHOOK_SECRET_NOT_CONFIGURED', reason: 'Chưa cấu hình RESEND_WEBHOOK_SECRET trên máy chủ.' };
+  }
+  const svixId = (params.svixId || '').trim();
+  const svixTimestamp = (params.svixTimestamp || '').trim();
+  const svixSignature = (params.svixSignature || '').trim();
+  if (!svixId || !svixTimestamp || !svixSignature) {
+    return { ok: false, code: 'MISSING_SIGNATURE_HEADERS', reason: 'Thiếu svix-id, svix-timestamp hoặc svix-signature.' };
+  }
+
+  const tsNum = Number(svixTimestamp);
+  const nowSec = params.nowSecOverride ?? Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(tsNum) || Math.abs(nowSec - tsNum) > WEBHOOK_REPLAY_TOLERANCE_SEC) {
+    return { ok: false, code: 'TIMESTAMP_OUT_OF_WINDOW', reason: 'Timestamp webhook vượt quá cửa sổ chống replay (±5 phút).' };
+  }
+
+  const keyBytes = secretRaw.startsWith('whsec_')
+    ? Buffer.from(secretRaw.slice('whsec_'.length), 'base64')
+    : Buffer.from(secretRaw, 'utf8');
+  const rawStr = Buffer.isBuffer(params.rawBody) ? params.rawBody.toString('utf8') : params.rawBody;
+  const signedPayload = `${svixId}.${svixTimestamp}.${rawStr}`;
+  const expectedB64 = crypto.createHmac('sha256', keyBytes).update(signedPayload, 'utf8').digest('base64');
+  const expectedBuf = Buffer.from(expectedB64, 'utf8');
+
+  const candidates = svixSignature
+    .split(/\s+/)
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith('v1,'))
+    .map((part) => part.slice(3));
+
+  for (const sig of candidates) {
+    const actualBuf = Buffer.from(sig, 'utf8');
+    if (actualBuf.length === expectedBuf.length && crypto.timingSafeEqual(actualBuf, expectedBuf)) {
+      return { ok: true, code: 'SIGNATURE_VERIFIED', reason: 'Chữ ký Svix/Resend hợp lệ.' };
+    }
+  }
+
+  return { ok: false, code: 'INVALID_SIGNATURE', reason: 'Chữ ký webhook Resend không hợp lệ.' };
+}
+
+function sanitizeInboundText(raw: unknown, maxLen = 4000): string {
+  return String(raw || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .slice(0, maxLen)
+    .trim();
+}
+
+export async function processResendWebhookEvent(params: {
+  rawBody: string | Buffer;
+  svixId: string | undefined;
+  svixTimestamp: string | undefined;
+  svixSignature: string | undefined;
+  secretOverride?: string;
+}): Promise<{
+  ok: boolean;
+  httpStatus: number;
+  code: string;
+  eventType?: string;
+  deduplicated?: boolean;
+  storageBackend?: 'firestore' | 'in_memory_fallback';
+  threadId?: string | null;
+  message: string;
+}> {
+  const sigCheck = verifyResendWebhookSignature(params);
+  if (!sigCheck.ok) {
+    return {
+      ok: false,
+      httpStatus: sigCheck.code === 'WEBHOOK_SECRET_NOT_CONFIGURED' ? 503 : 401,
+      code: sigCheck.code,
+      message: sigCheck.reason,
+    };
+  }
+
+  const svixId = params.svixId!.trim();
+  let parsed: { type?: string; created_at?: string; data?: Record<string, unknown> };
+  try {
+    const rawStr = Buffer.isBuffer(params.rawBody) ? params.rawBody.toString('utf8') : params.rawBody;
+    parsed = JSON.parse(rawStr);
+  } catch {
+    return { ok: false, httpStatus: 400, code: 'INVALID_JSON', message: 'Payload JSON không hợp lệ.' };
+  }
+
+  const eventType = String(parsed.type || '').trim() as ResendWebhookEventType;
+  if (!SUPPORTED_RESEND_WEBHOOK_EVENTS.has(eventType)) {
+    return {
+      ok: true,
+      httpStatus: 200,
+      code: 'IGNORED_UNSUPPORTED_EVENT',
+      eventType,
+      message: `Đã bỏ qua sự kiện chưa hỗ trợ: ${eventType || 'unknown'}.`,
+    };
+  }
+
+  let db: Awaited<ReturnType<typeof import('../lib/firebaseAdmin.js').getAdminDbAsync>> = null;
+  try {
+    const { getAdminDbAsync } = await import('../lib/firebaseAdmin.js');
+    db = await getAdminDbAsync();
+  } catch {
+    db = null;
+  }
+
+  const storageBackend: 'firestore' | 'in_memory_fallback' = db ? 'firestore' : 'in_memory_fallback';
+  const data = (parsed.data && typeof parsed.data === 'object' ? parsed.data : {}) as Record<string, unknown>;
+  const providerEmailId = typeof data.email_id === 'string' ? data.email_id : typeof data.id === 'string' ? data.id : null;
+
+  // Persistent deduplication check (Firestore first when available)
+  if (db) {
+    const evRef = db.collection('emailWebhookEvents').doc(svixId.replace(/[^a-zA-Z0-9_-]/g, '_'));
+    try {
+      const created = await db.runTransaction(async (tx) => {
+        const snap = await tx.get(evRef);
+        if (snap.exists) return false;
+        tx.set(evRef, {
+          svixId,
+          eventType,
+          providerEmailId,
+          receivedAt: new Date().toISOString(),
+        });
+        return true;
+      });
+      if (!created) {
+        return {
+          ok: true,
+          httpStatus: 200,
+          code: 'DUPLICATE_EVENT_SKIPPED',
+          eventType,
+          deduplicated: true,
+          storageBackend,
+          message: 'Sự kiện Resend đã được xử lý trước đó (persistent dedup).',
+        };
+      }
+    } catch {
+      // fall through to in-memory dedup check
+    }
+  }
+
+  if (webhookEventStore.has(svixId)) {
+    return {
+      ok: true,
+      httpStatus: 200,
+      code: 'DUPLICATE_EVENT_SKIPPED',
+      eventType,
+      deduplicated: true,
+      storageBackend,
+      message: 'Sự kiện Resend trùng lặp đã được bỏ qua.',
+    };
+  }
+
+  const record: ResendWebhookEventRecord = {
+    svixId,
+    eventType,
+    providerEmailId,
+    receivedAt: new Date().toISOString(),
+    storageBackend,
+  };
+  webhookEventStore.set(svixId, record);
+
+  const fromAddr = String(data.from || 'unknown@unknown').trim().slice(0, 200);
+  const toList = Array.isArray(data.to) ? data.to : data.to ? [String(data.to)] : [];
+  const toAddr = String(toList[0] || `noreply@${VERIFIED_RESEND_DOMAIN}`).trim().slice(0, 200);
+  const subject = sanitizeInboundText(data.subject || `(Không tiêu đề) — ${eventType}`, 200);
+  const rawText = sanitizeInboundText(data.text || '');
+  const nowIso = new Date().toISOString();
+
+  const rawAttachments = Array.isArray(data.attachments) ? data.attachments : [];
+  const attachments: EmailAttachmentMeta[] = rawAttachments.slice(0, 10).map((att) => {
+    const a = (att && typeof att === 'object' ? att : {}) as Record<string, unknown>;
+    return validateAttachmentSecurity({
+      filename: typeof a.filename === 'string' ? a.filename : undefined,
+      contentType: typeof a.content_type === 'string' ? a.content_type : undefined,
+      sizeBytes: typeof a.size === 'number' ? a.size : undefined,
+    });
+  });
+
+  const isInbound = eventType === 'email.received';
+  const isFailure = eventType === 'email.bounced' || eventType === 'email.complained' || eventType === 'email.failed';
+  const folder: EmailFolder = isInbound ? 'inbox' : isFailure ? 'failed' : 'sent';
+  const threadKey = (providerEmailId || svixId).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64);
+
+  const msg: EmailThreadMessage = {
+    id: `emmsg_${crypto.randomBytes(6).toString('hex')}`,
+    threadId: threadKey,
+    direction: isInbound ? 'inbound' : 'outbound',
+    fromAddress: fromAddr,
+    toAddress: toAddr,
+    subject,
+    textPreview: rawText || `[Sự kiện Resend: ${eventType}]`,
+    sanitizedHtml: rawText ? `<p>${escapeHtml(rawText).replace(/\n/g, '<br />')}</p>` : null,
+    status: eventType,
+    providerEmailId,
+    attachments,
+    createdAt: nowIso,
+  };
+
+  const existing = emailThreads.get(threadKey);
+  const counterparty = isInbound ? fromAddr : toAddr;
+  const thread: EmailConversationThread = existing
+    ? {
+        ...existing,
+        folder: isFailure ? 'failed' : existing.folder,
+        lastEventType: eventType,
+        unread: isInbound ? true : existing.unread,
+        messageCount: existing.messages.length + 1,
+        updatedAt: nowIso,
+        messages: [...existing.messages, msg],
+      }
+    : {
+        id: threadKey,
+        folder,
+        subject,
+        counterpartyEmail: counterparty,
+        counterpartyMasked: maskEmailAddress(counterparty),
+        unread: isInbound,
+        lastEventType: eventType,
+        customerId: null,
+        ticketId: null,
+        messageCount: 1,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        messages: [msg],
+      };
+
+  emailThreads.set(threadKey, thread);
+
+  // Sync delivery log summary for visibility
+  appendDeliveryLog({
+    id: `whlog_${crypto.randomBytes(5).toString('hex')}`,
+    templateKey: 'admin_alert',
+    recipientMasked: maskEmailAddress(counterparty),
+    provider: 'resend',
+    status: isFailure ? 'FAILED' : 'SENT',
+    attempt: 1,
+    maxAttempts: MAX_RETRY_ATTEMPTS,
+    nextRetryAt: null,
+    errorCode: isFailure ? eventType.toUpperCase() : null,
+    createdAt: nowIso,
+  });
+
+  if (db) {
+    await db.collection('emailThreads').doc(threadKey).set(thread, { merge: true }).catch(() => {});
+  }
+
+  return {
+    ok: true,
+    httpStatus: 200,
+    code: 'EVENT_PROCESSED',
+    eventType,
+    deduplicated: false,
+    storageBackend,
+    threadId: threadKey,
+    message: `Đã xử lý sự kiện ${eventType} (${storageBackend}).`,
+  };
+}
+
+export function listEmailInboxThreads(options?: {
+  folder?: EmailFolder | 'all';
+  query?: string;
+  limit?: number;
+}): {
+  threads: Array<Omit<EmailConversationThread, 'messages' | 'counterpartyEmail'>>;
+  counts: Record<EmailFolder, number>;
+  webhookSecretConfigured: boolean;
+  verifiedDomain: string;
+} {
+  const all = Array.from(emailThreads.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const counts: Record<EmailFolder, number> = { inbox: 0, sent: 0, failed: 0, archived: 0 };
+  for (const t of all) counts[t.folder] = (counts[t.folder] || 0) + 1;
+
+  const folder = options?.folder && options.folder !== 'all' ? options.folder : null;
+  const q = (options?.query || '').trim().toLowerCase();
+  const limit = Math.max(1, Math.min(100, options?.limit ?? 50));
+
+  const filtered = all
+    .filter((t) => (!folder || t.folder === folder))
+    .filter(
+      (t) =>
+        !q ||
+        t.subject.toLowerCase().includes(q) ||
+        t.counterpartyMasked.toLowerCase().includes(q) ||
+        t.lastEventType.toLowerCase().includes(q)
+    )
+    .slice(0, limit)
+    .map(({ messages: _m, counterpartyEmail: _c, ...safeMeta }) => safeMeta);
+
+  return {
+    threads: filtered,
+    counts,
+    webhookSecretConfigured: isResendWebhookSecretConfigured(),
+    verifiedDomain: VERIFIED_RESEND_DOMAIN,
+  };
+}
+
+export function getEmailThreadDetail(threadId: string): EmailConversationThread | null {
+  return emailThreads.get(threadId) || null;
+}
+
+export function updateEmailThreadMeta(
+  threadId: string,
+  patch: { folder?: EmailFolder; unread?: boolean; customerId?: string | null; ticketId?: string | null }
+): EmailConversationThread | null {
+  const existing = emailThreads.get(threadId);
+  if (!existing) return null;
+  const updated: EmailConversationThread = {
+    ...existing,
+    folder: patch.folder ?? existing.folder,
+    unread: typeof patch.unread === 'boolean' ? patch.unread : existing.unread,
+    customerId: patch.customerId !== undefined ? patch.customerId : existing.customerId,
+    ticketId: patch.ticketId !== undefined ? patch.ticketId : existing.ticketId,
+    updatedAt: new Date().toISOString(),
+  };
+  emailThreads.set(threadId, updated);
+  return updated;
+}
+
+export async function replyToEmailThread(input: {
+  threadId: string;
+  bodyText: string;
+  actorEmail: string;
+}): Promise<{ ok: boolean; status: EmailDeliveryStatus; reason: string; message?: EmailThreadMessage }> {
+  const thread = emailThreads.get(input.threadId);
+  if (!thread) {
+    return { ok: false, status: 'FAILED', reason: 'Không tìm thấy chuỗi hội thoại email.' };
+  }
+  const cleanText = sanitizeInboundText(input.bodyText, 4000);
+  if (!cleanText) {
+    return { ok: false, status: 'FAILED', reason: 'Nội dung phản hồi không được để trống.' };
+  }
+
+  const cfg = getEmailProviderConfig();
+  if (!cfg.configured) {
+    return {
+      ok: false,
+      status: 'NOT_CONFIGURED',
+      reason: 'Chưa cấu hình EMAIL_PROVIDER_API_KEY và EMAIL_FROM trên máy chủ; không giả lập gửi phản hồi.',
+    };
+  }
+
+  const apiKey = process.env.EMAIL_PROVIDER_API_KEY!.trim();
+  const fromEmail = process.env.EMAIL_FROM!.trim();
+  const replyTo = isConfiguredEmailSecret(process.env.EMAIL_REPLY_TO)
+    ? process.env.EMAIL_REPLY_TO!.trim()
+    : undefined;
+
+  if (cfg.provider !== 'resend') {
+    return {
+      ok: false,
+      status: 'QUEUED',
+      reason: `Adapter ${cfg.provider} cần nghiệm thu trực tiếp trước khi gửi phản hồi.`,
+    };
+  }
+
+  try {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [thread.counterpartyEmail],
+        subject: thread.subject.startsWith('Re:') ? thread.subject : `Re: ${thread.subject}`,
+        text: cleanText,
+        html: `<p>${escapeHtml(cleanText).replace(/\n/g, '<br />')}</p>`,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+      }),
+    });
+    if (!resp.ok) {
+      return { ok: false, status: 'FAILED', reason: `Resend trả HTTP ${resp.status} khi gửi phản hồi.` };
+    }
+    const data = (await resp.json().catch(() => ({}))) as { id?: string };
+    const nowIso = new Date().toISOString();
+    const replyMsg: EmailThreadMessage = {
+      id: `emmsg_${crypto.randomBytes(6).toString('hex')}`,
+      threadId: thread.id,
+      direction: 'outbound',
+      fromAddress: fromEmail,
+      toAddress: thread.counterpartyEmail,
+      subject: thread.subject.startsWith('Re:') ? thread.subject : `Re: ${thread.subject}`,
+      textPreview: cleanText,
+      sanitizedHtml: `<p>${escapeHtml(cleanText).replace(/\n/g, '<br />')}</p>`,
+      status: 'SENT',
+      providerEmailId: typeof data.id === 'string' ? data.id : null,
+      attachments: [],
+      createdAt: nowIso,
+    };
+    thread.messages.push(replyMsg);
+    thread.messageCount = thread.messages.length;
+    thread.lastEventType = 'email.sent';
+    thread.unread = false;
+    thread.updatedAt = nowIso;
+    emailThreads.set(thread.id, thread);
+    return { ok: true, status: 'SENT', reason: 'Đã gửi phản hồi qua Resend.', message: replyMsg };
+  } catch {
+    return { ok: false, status: 'FAILED', reason: 'Lỗi kết nối mạng tới Resend API.' };
+  }
+}
+
+export function clearEmail360ForTest(): void {
+  emailThreads.clear();
+  webhookEventStore.clear();
+}
+

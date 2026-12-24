@@ -2,7 +2,8 @@ import type { Request, Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { getServerIntegrationBooleans } from '../envConfig.js';
-import { applyApiSecurityHeaders, checkRateLimit, getClientIp, parseJsonBody } from '../httpUtils.js';
+import { applyApiSecurityHeaders, getClientIp, parseJsonBody } from '../httpUtils.js';
+import { checkScopedRateLimit } from '../lib/monitoring.js';
 
 const recommendSchema = z.object({
   industry: z.string().trim().min(1).max(120),
@@ -73,7 +74,7 @@ export async function aiRecommendHandler(req: Request, res: Response): Promise<v
   }
 
   const ip = getClientIp(req);
-  const rl = checkRateLimit(`ai:${ip}`, 15, 60_000);
+  const rl = await checkScopedRateLimit('ai_recommend', ip);
   if (!rl.allowed) {
     res.setHeader('Retry-After', String(rl.resetInSec));
     res.status(429).json({ ok: false, code: 'RATE_LIMITED', error: 'Quá nhiều yêu cầu tư vấn. Vui lòng thử lại sau.' });

@@ -17,6 +17,12 @@
       "permanent": true
     }
   ],
+  "crons": [
+    {
+      "path": "/api/ops?action=automation_cron",
+      "schedule": "0 2 * * *"
+    }
+  ],
   "rewrites": [
     { "source": "/api/auth/facebook/status", "destination": "/api/auth/facebook?action=status" },
     { "source": "/api/auth/facebook/url", "destination": "/api/auth/facebook?action=url" },

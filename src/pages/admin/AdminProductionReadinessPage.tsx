@@ -123,10 +123,31 @@ interface EmailTemplatesResponse {
   provider: string;
   configured: boolean;
   fromDomain: string | null;
+  verifiedDomain?: string;
   maxRetryAttempts: number;
   templates: EmailTemplateRow[];
   dnsRequirements: EmailDnsRow[];
   count: number;
+}
+
+interface EmailThreadMetaRow {
+  id: string;
+  folder: 'inbox' | 'sent' | 'failed' | 'archived';
+  subject: string;
+  counterpartyMasked: string;
+  unread: boolean;
+  lastEventType: string;
+  customerId: string | null;
+  ticketId: string | null;
+  messageCount: number;
+  updatedAt: string;
+}
+
+interface EmailInboxResponse {
+  threads: EmailThreadMetaRow[];
+  counts: { inbox: number; sent: number; failed: number; archived: number };
+  webhookSecretConfigured: boolean;
+  verifiedDomain: string;
 }
 
 interface HealthResponse {
@@ -257,6 +278,9 @@ export const AdminProductionReadinessPage: React.FC = () => {
   const [readiness, setReadiness] = useState<ReadinessPayload | null>(null);
   const [emailMeta, setEmailMeta] = useState<EmailTemplatesResponse | null>(null);
   const [emailLogs, setEmailLogs] = useState<EmailLogRow[]>([]);
+  const [emailInbox, setEmailInbox] = useState<EmailInboxResponse | null>(null);
+  const [emailFolder, setEmailFolder] = useState<'all' | 'inbox' | 'sent' | 'failed' | 'archived'>('all');
+  const [emailQuery, setEmailQuery] = useState('');
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [testingKey, setTestingKey] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, SafeTestResult>>({});
@@ -281,31 +305,37 @@ export const AdminProductionReadinessPage: React.FC = () => {
       if (firebaseUser) {
         const idToken = await firebaseUser.getIdToken();
         const headers = { Authorization: `Bearer ${idToken}` };
-        const [summaryRes, logsRes] = await Promise.all([
+        const [summaryRes, logsRes, inboxRes] = await Promise.all([
           fetch('/api/ops?action=readiness_summary', { headers }),
           fetch('/api/ops?action=email_logs&limit=20', { headers }),
+          fetch(`/api/ops?action=email_inbox&folder=${encodeURIComponent(emailFolder)}&q=${encodeURIComponent(emailQuery)}&limit=30`, { headers }),
         ]);
 
         if (summaryRes.ok) {
           const json = (await summaryRes.json()) as { data?: ReadinessPayload };
           if (json.data) setReadiness(json.data);
         } else if (summaryRes.status === 401 || summaryRes.status === 403) {
-          setAuthNotice('Đăng nhập bằng tài khoản quản trị viên để tải đầy đủ 12 thẻ tích hợp và chạy kiểm tra an toàn.');
+          setAuthNotice('Đăng nhập bằng tài khoản quản trị viên để tải đầy đủ 18 thẻ tích hợp và chạy kiểm tra an toàn.');
         }
 
         if (logsRes.ok) {
           const json = (await logsRes.json()) as { data?: { logs?: EmailLogRow[] } };
           if (Array.isArray(json.data?.logs)) setEmailLogs(json.data.logs);
         }
+
+        if (inboxRes.ok) {
+          const json = (await inboxRes.json()) as { data?: EmailInboxResponse };
+          if (json.data) setEmailInbox(json.data);
+        }
       } else {
-        setAuthNotice('Đang hiển thị dữ liệu công khai an toàn. Đăng nhập Admin để xem 12 thẻ tích hợp và chạy kiểm tra kết nối.');
+        setAuthNotice('Đang hiển thị dữ liệu công khai an toàn. Đăng nhập Admin để xem 18 thẻ tích hợp và chạy kiểm tra kết nối.');
       }
     } catch {
       setError('Không thể tải dữ liệu kiểm tra sẵn sàng lúc này. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser]);
+  }, [firebaseUser, emailFolder, emailQuery]);
 
   useEffect(() => {
     void loadData();
@@ -374,7 +404,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             Trung tâm Sẵn sàng &amp; Kiểm soát Ra mắt NEXO ONE ASIA
           </h1>
           <p className="text-sm text-[#667085] dark:text-slate-400 mt-1 max-w-3xl">
-            Quản lý 15 hạng mục sẵn sàng sản xuất, biến môi trường còn thiếu (chỉ hiện tên biến), hướng dẫn tiếng Việt, kiểm tra kết nối không ghi dữ liệu và khóa an toàn 7 cổng thương mại. Không báo VERIFIED chỉ vì đã tồn tại biến môi trường.
+            Quản lý 18 hạng mục Readiness Center 2.0 (gồm Resend Sending/Inbound/Webhook cho mail.nexoone.asia, Automation Scheduler, Upstash, Sentry, PayOS), biến môi trường còn thiếu (chỉ hiện tên biến), hướng dẫn tiếng Việt và khóa an toàn 7 cổng thương mại. Không báo VERIFIED chỉ vì đã tồn tại biến môi trường.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -461,7 +491,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
         <div className="p-4 rounded-lg border border-[#E4E7EC] dark:border-slate-800 bg-white dark:bg-[#0F172A]">
           <p className="text-[11px] font-medium text-[#667085]">Thẻ tích hợp blocking</p>
           <p className="text-lg font-bold font-mono text-[#D97706] mt-1">
-            {readiness ? `${readiness.counts.commercialBlockers} / ${readiness.counts.total}` : '— / 15'}
+            {readiness ? `${readiness.counts.commercialBlockers} / ${readiness.counts.total}` : '— / 18'}
           </p>
           <p className="text-[11px] text-[#667085] mt-1 inline-flex items-center gap-1">
             <AlertTriangle className="w-3 h-3 text-[#D97706]" /> Cần hành động chủ sở hữu
@@ -473,7 +503,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             {emailMeta ? emailMeta.count : 18} templates
           </p>
           <p className="text-[11px] text-[#667085] mt-1 inline-flex items-center gap-1">
-            <Mail className="w-3 h-3" /> {emailMeta?.configured ? emailMeta.provider : 'resend (not_configured)'}
+            <Mail className="w-3 h-3" /> {emailMeta?.verifiedDomain || 'mail.nexoone.asia'}
           </p>
         </div>
       </div>
@@ -481,8 +511,8 @@ export const AdminProductionReadinessPage: React.FC = () => {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[#E4E7EC] dark:border-slate-800">
         {[
-          { key: 'integrations', label: `Hạng mục Sẵn sàng (${readiness?.counts.total ?? 15})` },
-          { key: 'email', label: 'Email Center & DNS (SPF/DKIM/DMARC)' },
+          { key: 'integrations', label: `Hạng mục Sẵn sàng (${readiness?.counts.total ?? 18})` },
+          { key: 'email', label: 'Email Center 360 & DNS (mail.nexoone.asia)' },
           { key: 'gates', label: 'Kiểm soát Ra mắt (7 Cổng) & Khóa Thanh toán' },
         ].map((tab) => (
           <button
@@ -611,10 +641,78 @@ export const AdminProductionReadinessPage: React.FC = () => {
 
       {activeTab === 'email' && (
         <div className="space-y-6">
+          {/* Email Center 360: Inbox / Sent / Failed / Archived */}
+          <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
+                  Email Center 360 — Hội thoại &amp; Trạng thái Resend Webhook
+                </h2>
+                <p className="text-[11px] text-[#667085] mt-0.5 font-mono">
+                  Webhook: https://nexoone.asia/api/ops?action=email_webhook&amp;provider=resend · Secret: {emailInbox?.webhookSecretConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED'} · Domain: {emailMeta?.verifiedDomain || 'mail.nexoone.asia'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'inbox', 'sent', 'failed', 'archived'] as const).map((folder) => (
+                  <button
+                    key={folder}
+                    type="button"
+                    onClick={() => setEmailFolder(folder)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-semibold border ${
+                      emailFolder === folder
+                        ? 'bg-[#155EEF] text-white border-[#155EEF]'
+                        : 'border-[#D0D5DD] dark:border-slate-700 text-[#475467] dark:text-slate-300'
+                    }`}
+                  >
+                    {folder.toUpperCase()}
+                    {folder !== 'all' && emailInbox ? ` (${emailInbox.counts[folder] ?? 0})` : ''}
+                  </button>
+                ))}
+                <input
+                  type="search"
+                  value={emailQuery}
+                  onChange={(e) => setEmailQuery(e.target.value)}
+                  placeholder="Tìm tiêu đề / người nhận..."
+                  className="px-2.5 py-1 rounded border border-[#D0D5DD] dark:border-slate-700 bg-transparent text-[11px] w-44"
+                />
+              </div>
+            </div>
+            {(emailInbox?.threads ?? []).length === 0 ? (
+              <div className="p-4 text-xs text-[#667085]">
+                Chưa có luồng email trong thư mục này. Khi đăng ký Resend Webhook và cấu hình <code className="font-mono">RESEND_WEBHOOK_SECRET</code>, các sự kiện sent/delivered/bounced/complained/failed/opened/clicked/received sẽ tự động xuất hiện tại đây.
+              </div>
+            ) : (
+              <table className="w-full text-xs border-collapse min-w-[700px]">
+                <thead>
+                  <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
+                    <th className="p-3">Thư mục</th>
+                    <th className="p-3">Tiêu đề</th>
+                    <th className="p-3">Đối tác (che)</th>
+                    <th className="p-3">Sự kiện cuối</th>
+                    <th className="p-3">Tin nhắn</th>
+                    <th className="p-3">Cập nhật</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                  {emailInbox!.threads.map((th) => (
+                    <tr key={th.id}>
+                      <td className="p-3 font-mono text-[11px] uppercase">{th.folder}</td>
+                      <td className="p-3 font-medium text-[#101828] dark:text-white">{th.subject}</td>
+                      <td className="p-3 font-mono text-[11px]">{th.counterpartyMasked}</td>
+                      <td className="p-3 font-mono text-[11px] text-[#155EEF]">{th.lastEventType}</td>
+                      <td className="p-3 font-mono text-[11px]">{th.messageCount}</td>
+                      <td className="p-3 font-mono text-[11px]">{formatTime(th.updatedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
           <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
             <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
               <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-                Danh mục Mẫu Email Giao dịch ({emailMeta?.count ?? 0}) — Ưu tiên Resend
+                Danh mục Mẫu Email Giao dịch ({emailMeta?.count ?? 0}) — Resend ({emailMeta?.verifiedDomain || 'mail.nexoone.asia'})
               </h2>
               <p className="text-[11px] text-[#667085] mt-0.5">
                 Tất cả biến đầu vào đều được mã hóa HTML an toàn. Hệ thống chống gửi trùng qua idempotencyKey (TTL 24 giờ), thử lại tối đa {emailMeta?.maxRetryAttempts ?? 3} lần và không giả lập gửi thành công khi chưa có API key.
@@ -647,7 +745,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
           <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
             <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
               <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-                Cấu hình DNS Xác thực Email (SPF, DKIM, DMARC) cho nexoone.asia
+                Cấu hình DNS Xác thực Email (SPF, DKIM, DMARC) cho mail.nexoone.asia
               </h2>
             </div>
             <table className="w-full text-xs border-collapse min-w-[780px]">

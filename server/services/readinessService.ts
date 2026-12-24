@@ -5,13 +5,15 @@ import {
   isValidPayOsMerchantAccountNumber,
 } from '../envConfig.js';
 import { getFirebaseConfigStatus } from '../lib/firebaseConfig.js';
-import { probeUpstashConnection } from '../lib/monitoring.js';
+import { probeSentryConfiguration, probeUpstashConnection } from '../lib/monitoring.js';
+import { isCronSecretConfigured, SCHEDULED_JOB_REGISTRY } from './automationScheduler.js';
 import {
   EMAIL_DNS_REQUIREMENTS,
   EMAIL_TEMPLATE_REGISTRY,
   getEmailProviderConfig,
-  isConfiguredEmailSecret,
+  isResendWebhookSecretConfigured,
   probeEmailProviderConnection,
+  VERIFIED_RESEND_DOMAIN,
 } from './emailService.js';
 
 export type ReadinessStatusLabel =
@@ -32,9 +34,12 @@ export type SafeTestKey =
   | 'payos'
   | 'webhook'
   | 'resend'
+  | 'resend_inbound'
+  | 'resend_webhook'
   | 'dns_https'
   | 'sentry'
   | 'upstash'
+  | 'automation_scheduler'
   | 'einvoice'
   | 'domain_registrar'
   | 'backup_recovery'
@@ -161,7 +166,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       mandatory: true,
       status: 'BLOCKED_OWNER_ACTION',
       blockerReason:
-        'Cần push bản V4.0.1 lên GitHub/Vercel để xử lý lỗi HTTP 500 trên các API dùng firebase-admin (Node >=22) và cấu hình redirect www -> apex.',
+        'Cần push bản V5.1.0 lên GitHub/Vercel, xác nhận 0 lỗi ERR_REQUIRE_ESM trên các API dùng firebase-admin và redirect www -> apex (308).',
     },
     {
       gate: 'G18',
@@ -169,16 +174,16 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       mandatory: true,
       status: ints.payosConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
       blockerReason:
-        'Giữ PAYMENT_ENABLED=false và LIVE_PAYMENT_ENABLED=false cho tới khi hoàn tất KYC, đủ 4 biến PAYOS_*, webhook và nghiệm thu giao dịch thật giá trị nhỏ.',
+        'Chủ sở hữu báo cáo đã cấu hình PayOS; giữ PAYMENT_ENABLED=false và LIVE_PAYMENT_ENABLED=false cho tới khi đối chiếu độc lập đủ 4 biến PAYOS_*, webhook và biên bản nghiệm thu.',
     },
     {
       gate: 'EMAIL',
-      title: 'Transactional Email Acceptance (Resend + SPF/DKIM/DMARC)',
+      title: `Transactional Email Acceptance (Resend ${VERIFIED_RESEND_DOMAIN} + Webhook)`,
       mandatory: true,
       status: emailCfg.configured ? 'PARTIAL' : 'NOT_CONFIGURED',
       blockerReason: emailCfg.configured
-        ? 'Cần chạy Safe Test Resend để xác nhận domain nexoone.asia đã verified.'
-        : 'Chưa cấu hình EMAIL_PROVIDER_API_KEY và EMAIL_FROM trên máy chủ.',
+        ? `Chủ sở hữu đã xác minh ${VERIFIED_RESEND_DOMAIN}. Chạy Safe Test Resend & cấu hình RESEND_WEBHOOK_SECRET để nghiệm thu độc lập.`
+        : `Chưa nạp EMAIL_PROVIDER_API_KEY và EMAIL_FROM (khuyến nghị noreply@${VERIFIED_RESEND_DOMAIN}) trên Vercel.`,
     },
     {
       gate: 'LEGAL_TAX',
@@ -372,25 +377,89 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
     },
     {
       id: 'resend',
-      name: 'Resend Transactional Email',
+      name: 'Resend Sending (mail.nexoone.asia)',
       category: 'communications',
       status: emailCfg.configured ? 'PARTIAL' : 'NOT_CONFIGURED',
       requiredEnvVars: ['EMAIL_PROVIDER', 'EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM', 'EMAIL_REPLY_TO'],
       missingEnvVars: findMissingEnvVars(['EMAIL_PROVIDER_API_KEY', 'EMAIL_FROM']),
       consoleUrl: 'https://resend.com/domains',
-      instructions: 'Ưu tiên Resend làm nhà cung cấp email giao dịch; yêu cầu xác minh SPF/DKIM/DMARC cho nexoone.asia.',
+      instructions: `Chủ sở hữu đã xác minh subdomain ${VERIFIED_RESEND_DOMAIN}. Khuyến nghị EMAIL_FROM="NEXO ONE ASIA <noreply@${VERIFIED_RESEND_DOMAIN}>" và dùng hộp thư thực cho EMAIL_REPLY_TO.`,
       stepsVi: [
-        'Tạo tài khoản Resend và thêm tên miền nexoone.asia.',
-        'Cấu hình đầy đủ bản ghi DNS SPF, DKIM và DMARC theo tab Email Center.',
+        `Giữ nguyên cấu hình domain đã xác minh ${VERIFIED_RESEND_DOMAIN} trên Resend Console.`,
         'Tạo API key chỉ quyền Sending access và lưu vào EMAIL_PROVIDER_API_KEY trên Vercel.',
-        'Đặt EMAIL_PROVIDER=resend và EMAIL_FROM=noreply@nexoone.asia rồi bấm Kiểm tra an toàn.',
+        `Đặt EMAIL_PROVIDER=resend và EMAIL_FROM="NEXO ONE ASIA <noreply@${VERIFIED_RESEND_DOMAIN}>".`,
+        'Bấm Kiểm tra kết nối an toàn (chỉ đọc GET /domains) để xác nhận độc lập.',
       ],
-      verificationResult: `Provider=${emailCfg.provider} · Templates=${EMAIL_TEMPLATE_REGISTRY.length} · DNSRecords=${EMAIL_DNS_REQUIREMENTS.length}`,
+      verificationResult: `VerifiedDomain=${VERIFIED_RESEND_DOMAIN} (owner-reported) · Provider=${emailCfg.provider} · Templates=${EMAIL_TEMPLATE_REGISTRY.length}`,
       lastCheckedAt: checkedAt,
       safeTestKey: 'resend',
-      ownerAction: 'Xác minh domain nexoone.asia trên Resend và thêm API key.',
+      ownerAction: `Nạp EMAIL_PROVIDER_API_KEY và EMAIL_FROM=${VERIFIED_RESEND_DOMAIN} rồi chạy Safe Test.`,
       commercialImpact: 'BLOCKER',
       commercialBlocker: true,
+    },
+    {
+      id: 'resend_inbound',
+      name: 'Resend Inbound Email Processing',
+      category: 'communications',
+      status: isResendWebhookSecretConfigured() && emailCfg.configured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      requiredEnvVars: ['RESEND_WEBHOOK_SECRET', 'EMAIL_PROVIDER_API_KEY'],
+      missingEnvVars: findMissingEnvVars(['RESEND_WEBHOOK_SECRET', 'EMAIL_PROVIDER_API_KEY']),
+      consoleUrl: 'https://resend.com/emails',
+      instructions: 'Tiếp nhận email.received, lọc an toàn tệp đính kèm (.exe/.js/.html/.svg bị chặn, tối đa 10 MB), gắn luồng hội thoại & ticket.',
+      stepsVi: [
+        `Kích hoạt Inbound Receiving trên Resend cho địa chỉ thuộc ${VERIFIED_RESEND_DOMAIN}.`,
+        'Đảm bảo quyền API key phù hợp cho sending & đọc nội dung inbound (không cấp quyền dư thừa).',
+        'Cấu hình event email.received trỏ về webhook /api/ops?action=email_webhook&provider=resend.',
+      ],
+      verificationResult: `AttachmentGuard=ACTIVE · WebhookSecret=${isResendWebhookSecretConfigured() ? 'configured_unverified' : 'missing'}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'resend_inbound',
+      ownerAction: 'Bật Resend Inbound và xác nhận sự kiện email.received thực tế.',
+      commercialImpact: 'RECOMMENDED',
+      commercialBlocker: false,
+    },
+    {
+      id: 'resend_webhook',
+      name: 'Resend Webhook (Svix HMAC & Dedup)',
+      category: 'communications',
+      status: isResendWebhookSecretConfigured() ? 'PARTIAL' : 'NOT_CONFIGURED',
+      requiredEnvVars: ['RESEND_WEBHOOK_SECRET'],
+      missingEnvVars: findMissingEnvVars(['RESEND_WEBHOOK_SECRET']),
+      consoleUrl: 'https://resend.com/webhooks',
+      instructions: 'Endpoint: https://nexoone.asia/api/ops?action=email_webhook&provider=resend — xác thực chữ ký Svix trên raw body, chống replay ±5 phút, dedup bền vững.',
+      stepsVi: [
+        'Mở Resend Console → Webhooks → Add Webhook.',
+        'Dán URL: https://nexoone.asia/api/ops?action=email_webhook&provider=resend.',
+        'Chọn 9 sự kiện: sent, delivered, delivery_delayed, bounced, complained, failed, opened, clicked, received.',
+        'Lưu Signing Secret (whsec_...) vào RESEND_WEBHOOK_SECRET trên Vercel Production.',
+      ],
+      verificationResult: `EventsSupported=9 · Secret=${isResendWebhookSecretConfigured() ? 'configured_unverified' : 'missing'}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'resend_webhook',
+      ownerAction: 'Đăng ký Resend Webhook và lưu RESEND_WEBHOOK_SECRET trên Vercel.',
+      commercialImpact: 'RECOMMENDED',
+      commercialBlocker: false,
+    },
+    {
+      id: 'automation_scheduler',
+      name: 'Automation Scheduler (Vercel Cron & 10 Jobs)',
+      category: 'operations',
+      status: isCronSecretConfigured() ? 'PARTIAL' : 'NOT_CONFIGURED',
+      requiredEnvVars: ['CRON_SECRET'],
+      missingEnvVars: findMissingEnvVars(['CRON_SECRET']),
+      consoleUrl: 'https://vercel.com/dashboard',
+      instructions: 'Chạy hằng ngày 02:00 UTC (tương thích Vercel Hobby) qua /api/ops?action=automation_cron với Bearer CRON_SECRET và khóa phân tán.',
+      stepsVi: [
+        'Sinh CRON_SECRET bằng openssl rand -hex 32 và lưu vào Vercel Production Environment Variables.',
+        'Xác nhận mục crons trong vercel.json trỏ tới /api/ops?action=automation_cron.',
+        'Không tự chạy hành động tài chính khi BUSINESS_MODE=precommercial.',
+      ],
+      verificationResult: `Jobs=${SCHEDULED_JOB_REGISTRY.length} · CronSecret=${isCronSecretConfigured() ? 'configured_unverified' : 'missing'}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'automation_scheduler',
+      ownerAction: 'Thêm CRON_SECRET trên Vercel Production để xác thực Vercel Cron.',
+      commercialImpact: 'RECOMMENDED',
+      commercialBlocker: false,
     },
     {
       id: 'dns_https',
@@ -687,6 +756,45 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
       };
     }
 
+    case 'resend_inbound': {
+      const ok = isResendWebhookSecretConfigured() && getEmailProviderConfig().configured;
+      return {
+        testKey,
+        ok,
+        status: ok ? 'PARTIAL' : 'NOT_CONFIGURED',
+        message: ok
+          ? 'Đã có cấu hình Resend API & Webhook Secret; chờ xác nhận email.received thực tế để gắn VERIFIED.'
+          : 'Thiếu EMAIL_PROVIDER_API_KEY, EMAIL_FROM hoặc RESEND_WEBHOOK_SECRET cho luồng inbound.',
+        checkedAt,
+      };
+    }
+
+    case 'resend_webhook': {
+      const ok = isResendWebhookSecretConfigured();
+      return {
+        testKey,
+        ok,
+        status: ok ? 'PARTIAL' : 'NOT_CONFIGURED',
+        message: ok
+          ? 'RESEND_WEBHOOK_SECRET đã sẵn sàng (Svix HMAC raw-body, ±5 phút chống replay). Chưa tự gắn VERIFIED khi chưa có event live.'
+          : 'Chưa cấu hình RESEND_WEBHOOK_SECRET trên máy chủ.',
+        checkedAt,
+      };
+    }
+
+    case 'automation_scheduler': {
+      const ok = isCronSecretConfigured();
+      return {
+        testKey,
+        ok,
+        status: ok ? 'PARTIAL' : 'NOT_CONFIGURED',
+        message: ok
+          ? `CRON_SECRET hợp lệ (${SCHEDULED_JOB_REGISTRY.length} jobs an toàn, khóa tài chính ở precommercial).`
+          : 'Chưa cấu hình CRON_SECRET (>=16 ký tự) trên Vercel Production.',
+        checkedAt,
+      };
+    }
+
     case 'payos': {
       const missing = findMissingEnvVars([
         'PAYOS_CLIENT_ID',
@@ -699,7 +807,7 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
           testKey,
           ok: false,
           status: 'BLOCKED_OWNER_ACTION',
-          message: `Thiếu biến PayOS bắt buộc: ${missing.join(', ')}. Không gọi API giao dịch thật.`,
+          message: `Chưa phát hiện đủ biến PayOS trong runtime hiện tại (${missing.join(', ')}). Chủ sở hữu báo cáo đã cấu hình — cần xác minh lại trên Vercel Production.`,
           checkedAt,
         };
       }
@@ -709,7 +817,7 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
         ok: validMerchant,
         status: validMerchant ? 'PARTIAL' : 'FAILED',
         message: validMerchant
-          ? 'Đủ 4 biến PAYOS_* hợp lệ. Vẫn giữ khóa LIVE_PAYMENT_ENABLED=false cho tới khi nghiệm thu G18.'
+          ? 'Đủ 4 biến PAYOS_* hợp lệ. Vẫn giữ khóa LIVE_PAYMENT_ENABLED=false cho tới khi đối chiếu biên bản nghiệm thu G18.'
           : 'PAYOS_MERCHANT_ACCOUNT_NUMBER không hợp lệ hoặc đang dùng giá trị giả/mặc định.',
         checkedAt,
       };
@@ -742,14 +850,16 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
         checkedAt,
       };
 
-    case 'sentry':
+    case 'sentry': {
+      const s = probeSentryConfiguration();
       return {
         testKey,
-        ok: ints.sentryConfigured,
-        status: ints.sentryConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
-        message: ints.sentryConfigured ? 'Đã nhận biến SENTRY_DSN.' : 'Chưa cấu hình SENTRY_DSN (tùy chọn khuyến nghị).',
+        ok: s.ok,
+        status: s.status,
+        message: s.message,
         checkedAt,
       };
+    }
 
     case 'upstash': {
       const up = await probeUpstashConnection();
