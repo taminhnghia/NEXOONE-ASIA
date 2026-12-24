@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:rules": "firebase emulators:exec --only firestore --project lucky-etching-j3zd3 \"npx vitest run tests/firestore.rules.test.ts\""
+    "test:rules": "firebase emulators:exec --only firestore --project aqueous-zephyr-v4cnq \"npx vitest run tests/firestore.rules.test.ts\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

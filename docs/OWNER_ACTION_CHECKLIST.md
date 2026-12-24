@@ -9,8 +9,8 @@ Danh sách các việc chỉ **chủ sở hữu** mới có quyền thực hiệ
 - [ ] Giữ toàn bộ 6 cờ thanh toán ở giá trị `"false"`.
 
 ## 2. Firebase & Database — Gate G16 (`BLOCKED_OWNER_ACTION`)
-- [ ] Tạo/cấp Service Account với quyền tối thiểu (`roles/datastore.user`) cho project `lucky-etching-j3zd3`.
-- [ ] Đặt `FIREBASE_SERVICE_ACCOUNT_JSON` (hoặc 4 biến tách rời) và `FIREBASE_DATABASE_ID=ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3` trên Vercel.
+- [ ] Tạo/cấp Service Account với quyền tối thiểu (`roles/datastore.user`) cho project `aqueous-zephyr-v4cnq`.
+- [ ] Đặt `FIREBASE_SERVICE_ACCOUNT_JSON` (hoặc 4 biến tách rời) và `FIREBASE_DATABASE_ID=ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91` trên Vercel.
 - [ ] Gọi `GET /api/health?probe=db` và xác nhận `databaseState: "READ_VERIFIED"`.
 - [ ] Sao lưu rules hiện tại, rà soát diff `DRAFT_firestore.rules` và `database/firestore.indexes.json` rồi mới deploy khi bạn phê duyệt.
 - [ ] Vào Firebase Auth → Settings → Authorized Domains, thêm: `nexoone.asia`, `www.nexoone.asia`, `nexoone-asia.vercel.app`.

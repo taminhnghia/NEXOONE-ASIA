@@ -24,8 +24,8 @@ describe('Mega 22 (V3.9.9) — Final Release Candidate Diagnostics, CI & Freeze 
 
   it('detects invalid PEM private key without exposing key content', () => {
     delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-    process.env.FIREBASE_PROJECT_ID = 'lucky-etching-j3zd3';
-    process.env.FIREBASE_CLIENT_EMAIL = 'svc@lucky-etching-j3zd3.iam.gserviceaccount.com';
+    process.env.FIREBASE_PROJECT_ID = 'aqueous-zephyr-v4cnq';
+    process.env.FIREBASE_CLIENT_EMAIL = 'svc@aqueous-zephyr-v4cnq.iam.gserviceaccount.com';
     process.env.FIREBASE_PRIVATE_KEY = 'NOT_A_PEM_KEY_SECRET_12345';
     const status = getFirebaseAdminStatus();
     expect(status.hasServiceAccountCredentials).toBe(false);

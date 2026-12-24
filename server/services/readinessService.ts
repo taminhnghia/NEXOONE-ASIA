@@ -105,8 +105,8 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
         'FIREBASE_PRIVATE_KEY',
       ],
       instructions:
-        'Cấp IAM tối thiểu (roles/datastore.user) cho service account của project lucky-etching-j3zd3 và đặt đúng FIREBASE_DATABASE_ID.',
-      consoleUrl: 'https://console.firebase.google.com/project/lucky-etching-j3zd3/settings/serviceaccounts/adminsdk',
+        'Cấp IAM tối thiểu (roles/datastore.user) cho service account của project aqueous-zephyr-v4cnq và đặt đúng FIREBASE_DATABASE_ID.',
+      consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/settings/serviceaccounts/adminsdk',
       verificationResult: dbWarning
         ? dbWarning
         : ints.firebaseAdminConfigured
@@ -123,7 +123,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: [],
       instructions:
         'Sao lưu rules đang chạy, review diff của DRAFT_firestore.rules và database/firestore.indexes.json trước khi triển khai thủ công.',
-      consoleUrl: 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore/rules',
+      consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/firestore/rules',
       verificationResult: 'CI emulator tests pass (13/13 baseline); live deployment intentionally blocked pending owner approval.',
       ownerAction: 'Chủ sở hữu phê duyệt và deploy Firestore Rules + Indexes lên production.',
       commercialBlocker: true,
@@ -136,7 +136,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: [],
       instructions:
         'Bật Google Sign-In và Email/Password trong Firebase Console. Thêm nexoone.asia, www.nexoone.asia, nexoone-asia.vercel.app vào Authorized Domains.',
-      consoleUrl: 'https://console.firebase.google.com/project/lucky-etching-j3zd3/authentication/settings',
+      consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/authentication/settings',
       verificationResult: 'Client SDK configured via firebase-applet-config.json; live domain login requires owner verification.',
       ownerAction: 'Xác minh Authorized Domains và thử đăng nhập/xác thực email trên domain live.',
       commercialBlocker: true,

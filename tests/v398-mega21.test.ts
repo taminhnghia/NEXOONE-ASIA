@@ -138,8 +138,8 @@ let mockDb = createStrictTxDb();
 vi.mock('../server/lib/firebaseAdmin.js', () => ({
   getAdminDb: () => mockDb,
   getFirebaseAdminStatus: () => ({
-    projectId: 'lucky-etching-j3zd3',
-    databaseId: 'ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3',
+    projectId: 'aqueous-zephyr-v4cnq',
+    databaseId: 'ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91',
     credentialSource: 'none',
     canVerifyIdTokens: false,
     canAccessFirestoreServerSide: false,
@@ -571,7 +571,7 @@ describe('Mega 21 (V3.9.8) — System Stability, PayOS Merchant Security & UAT (
     const fbJson = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'firebase.json'), 'utf8')) as {
       firestore?: { database?: string };
     };
-    expect(fbJson.firestore?.database).toBe('ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3');
+    expect(fbJson.firestore?.database).toBe('ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91');
 
     const draft = fs.readFileSync(path.resolve(process.cwd(), 'DRAFT_firestore.rules'), 'utf8');
     for (const col of [

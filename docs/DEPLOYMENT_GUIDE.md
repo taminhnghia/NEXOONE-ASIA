@@ -16,7 +16,7 @@ Sao chép tên biến từ `.env.example` vào **Vercel → Project Settings →
 - `OFFICIAL_SITE_URL=https://nexoone.asia`
 - `VERCEL_FALLBACK_URL=https://nexoone-asia.vercel.app`
 - `SESSION_SECRET`, `ORDER_RECEIPT_SECRET`, `WEBHOOK_SIGNING_SECRET`
-- `FIREBASE_SERVICE_ACCOUNT_JSON` (hoặc 4 biến tách rời) + `FIREBASE_DATABASE_ID=ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`
+- `FIREBASE_SERVICE_ACCOUNT_JSON` (hoặc 4 biến tách rời) + `FIREBASE_DATABASE_ID=ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`
 - Giữ toàn bộ 6 cờ thanh toán = `"false"`.
 
 ## 3. Tương thích chuyển tiếp domain cũ

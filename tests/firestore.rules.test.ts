@@ -34,12 +34,12 @@ import {
  * When REQUIRE_FIRESTORE_EMULATOR=1 is set (e.g. in CI), missing FIRESTORE_EMULATOR_HOST throws
  * so tests can NEVER be silently skipped.
  *
- * Note on named database: firebase.json targets `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`.
+ * Note on named database: firebase.json targets `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`.
  * `@firebase/rules-unit-testing` v6 uploads the exact rules source strings (`firestore.rules` and
  * `DRAFT_firestore.rules`) into the isolated emulator rules endpoint for the test project.
  */
 const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-nexo-one-rules';
-const NAMED_DATABASE_ID = 'ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3';
+const NAMED_DATABASE_ID = 'ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91';
 const SUPER_ADMIN_EMAIL = 'taminhnghia.com@gmail.com';
 const HAS_EMULATOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 const REQUIRE_EMULATOR =

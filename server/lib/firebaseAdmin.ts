@@ -50,7 +50,7 @@ export interface FirebaseAdminConfigStatus {
   invalidPrivateKeyWarning: string | null;
 }
 
-const EXPECTED_NAMED_DATABASE_ID = 'ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3';
+const EXPECTED_NAMED_DATABASE_ID = 'ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91';
 
 function isValidPemPrivateKey(key: string): boolean {
   const normalized = key.replace(/\\n/g, '\n').trim();

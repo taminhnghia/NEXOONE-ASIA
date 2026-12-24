@@ -1,6 +1,6 @@
 {
   "firestore": {
-    "database": "ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3",
+    "database": "ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91",
     "rules": "firestore.rules",
     "indexes": "database/firestore.indexes.json"
   },

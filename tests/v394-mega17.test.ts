@@ -108,7 +108,7 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
       fs.readFileSync(path.resolve(process.cwd(), 'firebase-applet-config.json'), 'utf8')
     ) as { projectId?: string; firestoreDatabaseId?: string };
 
-    expect(appletConfig.projectId).toBe('lucky-etching-j3zd3');
+    expect(appletConfig.projectId).toBe('aqueous-zephyr-v4cnq');
     expect(firebaseJson.firestore?.database).toBe(appletConfig.firestoreDatabaseId);
     expect(firebaseJson.firestore?.rules).toBe('firestore.rules');
     expect(firebaseJson.firestore?.indexes).toBe('database/firestore.indexes.json');
@@ -258,7 +258,7 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
     expect(pkg.name).toBe('nexo-one-asia');
     expect(pkg.version).toBe('4.0.0');
     expect(pkg.scripts?.['test:rules']).toContain('firebase emulators:exec');
-    expect(pkg.scripts?.['test:rules']).toContain('lucky-etching-j3zd3');
+    expect(pkg.scripts?.['test:rules']).toContain('aqueous-zephyr-v4cnq');
     expect(pkg.devDependencies?.['@firebase/rules-unit-testing']).toBeDefined();
     expect(fs.existsSync(path.resolve(process.cwd(), 'tests/firestore.rules.test.ts'))).toBe(true);
   });
