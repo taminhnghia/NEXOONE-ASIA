@@ -17,7 +17,7 @@ function parseBusinessMode(raw: string | undefined): BusinessMode {
 
 export const OFFICIAL_SITE_URL = 'https://nexoone.asia';
 export const OFFICIAL_DOMAIN = 'nexoone.asia';
-export const VERCEL_FALLBACK_URL = 'https://nexo-one-drab.vercel.app';
+export const VERCEL_FALLBACK_URL = 'https://nexoone-asia.vercel.app';
 
 export interface ClientEnvConfig {
   appEnv: AppEnv;
@@ -55,7 +55,7 @@ export function getClientEnvConfig(): ClientEnvConfig {
     officialSiteUrl,
     officialPlannedUrl: officialSiteUrl,
     vercelFallbackUrl,
-    version: 'V3.9.9',
+    version: 'V4.0.0',
     releaseChannel: businessMode === 'commercial' ? 'Commercial Production' : businessMode === 'precommercial' ? 'Pre-Commercial Production' : 'Demo Mode',
     isDemo: businessMode === 'demo',
     isPrecommercial: businessMode === 'precommercial',

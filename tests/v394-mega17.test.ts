@@ -121,7 +121,7 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
       'REAL_PAYOUT_ENABLED="false"',
       'AUTO_SETTLEMENT_ENABLED="false"',
       'OFFICIAL_SITE_URL="https://nexoone.asia"',
-      'VERCEL_FALLBACK_URL="https://nexo-one-drab.vercel.app"',
+      'VERCEL_FALLBACK_URL="https://nexoone-asia.vercel.app"',
       'ORDER_RECEIPT_SECRET=""',
       'FIREBASE_SERVICE_ACCOUNT_JSON=""',
     ]) {
@@ -181,7 +181,7 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
   });
 
   it('T80: enforces V3.9.7 version, precommercial locks, noindex/nofollow, /api/ <= 12, and BIZBOX registry', () => {
-    expect(CLIENT_ENV.version).toBe('V3.9.9');
+    expect(CLIENT_ENV.version).toBe('V4.0.0');
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('noindex, nofollow');
 
@@ -255,8 +255,8 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
       scripts?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
-    expect(pkg.name).toBe('nexo-one');
-    expect(pkg.version).toBe('3.9.9');
+    expect(pkg.name).toBe('nexo-one-asia');
+    expect(pkg.version).toBe('4.0.0');
     expect(pkg.scripts?.['test:rules']).toContain('firebase emulators:exec');
     expect(pkg.scripts?.['test:rules']).toContain('lucky-etching-j3zd3');
     expect(pkg.devDependencies?.['@firebase/rules-unit-testing']).toBeDefined();

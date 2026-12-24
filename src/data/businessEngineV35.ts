@@ -551,7 +551,7 @@ export const OWNER_ENV_REQUIREMENTS_V35: OwnerEnvRequirement[] = [
   { key: 'APP_ENV', tier: 'REQUIRED_NOW', purpose: 'Environment lock (production)' },
   { key: 'BUSINESS_MODE', tier: 'REQUIRED_NOW', purpose: 'Commercial lock (precommercial)' },
   { key: 'OFFICIAL_SITE_URL', tier: 'REQUIRED_NOW', purpose: 'Official domain (https://nexoone.asia)' },
-  { key: 'VERCEL_FALLBACK_URL', tier: 'REQUIRED_NOW', purpose: 'Fallback URL (https://nexo-one-drab.vercel.app)' },
+  { key: 'VERCEL_FALLBACK_URL', tier: 'REQUIRED_NOW', purpose: 'Fallback URL (https://nexoone-asia.vercel.app)' },
   { key: 'FIREBASE_SERVICE_ACCOUNT_JSON', tier: 'REQUIRED_NOW', purpose: 'Server-side Firebase Admin verification' },
   { key: 'SESSION_SECRET', tier: 'REQUIRED_NOW', purpose: 'Session & HMAC signing secret' },
   { key: 'ORDER_RECEIPT_SECRET', tier: 'REQUIRED_NOW', purpose: 'HMAC signing for order receipt tokens' },

@@ -23,6 +23,7 @@ import {
   Package,
   Plug,
   RefreshCw,
+  ShieldCheck,
   ShoppingBag,
   Tag,
   TrendingUp,
@@ -150,6 +151,7 @@ const AdminMarketplaceListingsPage = lazyNamed(() => import('./pages/admin/Admin
 const AdminMarketplaceOrdersPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMarketplaceOrdersPage');
 const AdminMasterDataPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMasterDataPage');
 const AdminSystemReadinessPage = lazyNamed(() => import('./pages/admin/AdminSystemReadinessPage'), 'AdminSystemReadinessPage');
+const AdminProductionReadinessPage = lazyNamed(() => import('./pages/admin/AdminProductionReadinessPage'), 'AdminProductionReadinessPage');
 const AdminAutomationCenterPage = lazyNamed(() => import('./pages/admin/AdminAutomationCenterPage'), 'AdminAutomationCenterPage');
 const AdminDataQualityPage = lazyNamed(() => import('./pages/admin/AdminDataQualityPage'), 'AdminDataQualityPage');
 const AdminFinanceCenterPage = lazyNamed(() => import('./pages/admin/AdminFinanceCenterPage'), 'AdminFinanceCenterPage');
@@ -266,11 +268,13 @@ const ADMIN_NAV: PortalNavItem[] = [
   { label: 'Automation Center', to: '/admin/automation', icon: Activity },
   { label: 'Data Quality Center', to: '/admin/data-quality', icon: Database },
   { label: 'Hệ thống & Demo DB', to: '/admin/system', icon: Activity },
+  { label: 'Owner Action Center', to: '/admin/production-readiness', icon: ShieldCheck },
   { label: 'Readiness Center', to: '/admin/system/readiness', icon: Activity },
 ];
 
 const SUPER_ADMIN_NAV: PortalNavItem[] = [
   { label: 'Hệ thống & Audit Log', to: '/super-admin', icon: Activity, end: true },
+  { label: 'Owner Action Center', to: '/admin/production-readiness', icon: ShieldCheck },
   { label: 'Readiness Center', to: '/super-admin/readiness', icon: Activity },
   { label: 'Finance & Payment Center', to: '/super-admin/finance', icon: Wallet },
   { label: 'Automation Center', to: '/super-admin/automation', icon: Activity },
@@ -617,6 +621,7 @@ export function App() {
             <Route path="data-quality" element={<AdminDataQualityPage />} />
             <Route path="system" element={<AdminSystemDemoPage />} />
             <Route path="system/readiness" element={<AdminSystemReadinessPage />} />
+            <Route path="production-readiness" element={<AdminProductionReadinessPage />} />
           </Route>
 
           {/* Super Admin Console */}

@@ -1,18 +1,18 @@
-# NEXO ONE — COMMERCIAL LAUNCH CHECKLIST (V3.9.9 · Final Prompt 23)
+# COMMERCIAL LAUNCH CHECKLIST — NEXO ONE ASIA V4.0.0
 
-**Current Status:** **DO NOT LAUNCH COMMERCIALLY** (`IMPLEMENTED - BLOCKED_OWNER_ACTION`, all 6 payment flags locked `false`).
+**Nguyên tắc bắt buộc**: Giữ `BUSINESS_MODE=precommercial`, `<meta name="robots" content="noindex, nofollow" />` và toàn bộ 6 cờ thanh toán ở `false` cho tới khi tất cả mục dưới đây đạt `VERIFIED`.
 
-## Completed Engineering Gates
-
-- [x] **`G12` — GitHub Actions CI (`PASSED`):** Run `51568846413` · Job `159382227500` · Bun `1.4.5`, Node `22`, Java `21`, build, clean assets, API `<= 12`.
-- [x] **`G15` — Firestore Emulator Rules (`PASSED`):** `13/13` passed, exit code `0` *(Emulator only — live rules NOT yet deployed)*.
-- [x] **Vercel Deploy Commit Status:** `SUCCESS` *(deploy only — functional UAT pending)*.
-
-## Mandatory Remaining Gates Before Commercial Launch
-
-- [ ] **`G16` — Live Named DB Acceptance (`BLOCKED_OWNER_ACTION`):** Set Firebase Admin IAM creds + `FIREBASE_DATABASE_ID` on Vercel, confirm `/api/health?probe=db` returns `READ_VERIFIED`, execute approved isolated diagnostic write, review & deploy `DRAFT_firestore.rules` + `database/firestore.indexes.json`.
-- [ ] **`G17` — Live Vercel & Domain Acceptance (`NOT_VERIFIED`):** Verify HTTPS/SSL, redirects, deep links, refresh, `noindex`, Auth Authorized Domains, `SESSION_SECRET`/`ORDER_RECEIPT_SECRET`, and live UAT `J01`–`J15` & `A01`–`A15` on `nexo-one-drab.vercel.app` and `nexoone.asia`.
-- [ ] **Pilot Sign-Off (`PRECOMMERCIAL_PILOT_READY`):** Written owner approval after `G16` & `G17` pass.
-- [ ] **`G18` — PayOS Merchant & Payment Acceptance (`BLOCKED_OWNER_ACTION`):** KYC, all 4 `PAYOS_*` vars (no fallback), webhook registration, signed live acceptance, refund/reconciliation proof, company bank account setup.
-- [ ] **Observability, Legal & Tax:** Sentry, Upstash Redis, email provider (SPF/DKIM), automated backups, Terms/Privacy/Refund policies, e-invoice/VAT (`EINVOICE_PROVIDER_API_KEY`).
-- [ ] **Final Mode Flip (LAST STEP ONLY):** Written owner approval before switching `BUSINESS_MODE=commercial`, enabling any payment flag, and removing `noindex, nofollow`.
+| Hạng mục | Gate | Trạng thái | Điều kiện mở khóa |
+|---|---|---|---|
+| Repo & Vercel `NEXOONE-ASIA` deploy xanh | G17 | `BLOCKED_OWNER_ACTION` | Push V4.0.0 (kèm `esbuild ^0.28.0`) và xác nhận build PASS trên Vercel |
+| DNS / HTTPS / redirect `www` → `nexoone.asia` | G17 | `BLOCKED_OWNER_ACTION` | Kiểm tra thực tế HTTPS, deep-link refresh & OAuth callback |
+| Firebase Admin SDK & Named DB `READ_VERIFIED` | G16 | `BLOCKED_OWNER_ACTION` | Cấu hình `FIREBASE_SERVICE_ACCOUNT_JSON` & xác minh `/api/health?probe=db` |
+| Firestore Rules & Indexes live | G16 | `BLOCKED_OWNER_ACTION` | Chủ sở hữu sao lưu, review và deploy `DRAFT_firestore.rules` |
+| Auth Authorized Domains | G17 | `BLOCKED_OWNER_ACTION` | Thêm `nexoone.asia`, `www.nexoone.asia`, `nexoone-asia.vercel.app` |
+| Khóa ký `SESSION_SECRET`, `ORDER_RECEIPT_SECRET`, `WEBHOOK_SIGNING_SECRET` | G16 | `BLOCKED_OWNER_ACTION` | Sinh bằng `openssl rand -hex 32` và lưu trên Vercel Production |
+| Email giao dịch + SPF/DKIM/DMARC | Pre-Launch | `NOT_CONFIGURED` | Xác minh domain trên Resend/SendGrid và gửi test nội bộ |
+| PayOS KYC + 4 biến `PAYOS_*` + Webhook | G18 | `BLOCKED_OWNER_ACTION` | Test webhook & giao dịch thật giá trị nhỏ có chủ sở hữu duyệt |
+| Hóa đơn điện tử & VAT | Legal | `BLOCKED_OWNER_ACTION` | Kế toán/luật sư xác nhận mẫu hóa đơn GTGT và quy trình hoàn tiền |
+| Điều khoản, Bảo mật, Hoàn tiền, SLA | Legal | `BLOCKED_OWNER_ACTION` | Rà soát pháp lý chuyên môn (không tự tuyên bố tuân thủ pháp lý) |
+| Live UAT J01–J15 & A01–A15 | G17 | `BLOCKED_OWNER_ACTION` | Ghi nhận bằng chứng thực tế trên domain production |
+| Phê duyệt bằng văn bản của chủ sở hữu | Launch | `BLOCKED_OWNER_ACTION` | Chỉ sau đó mới đổi `BUSINESS_MODE=commercial` và bật SEO indexing |

@@ -1,18 +1,16 @@
-# INTEGRATION STATUS — NEXO ONE V1.0 Pre-Commercial
+# INTEGRATION STATUS — NEXO ONE ASIA V4.0.0
 
-| Hạng mục | Trạng thái | Ghi chú trung thực |
-| --- | --- | --- |
-| Tra cứu tên miền (`/api/domain-check`) | `LIVE` | RDAP (Verisign / Identity Digital / Google / Radix) + Google/Cloudflare DoH |
-| API Health & Public Config | `LIVE` | `/api/health`, `/api/config/public` không trả secret |
-| Firebase Client & Auth (Google) | `LIVE` | Đã kết nối project hiện có; cần kiểm tra Authorized Domains trên Vercel |
-| Firebase Email/Password Auth | `PARTIAL` | Đã code xong; cần bật provider Email/Password trong Firebase Console |
-| Facebook OAuth 2.0 | `NOT_CONFIGURED` | Đã chuyển sang stateless HMAC cookie & `/api/auth/callback`; cần env `FACEBOOK_CLIENT_ID/SECRET` |
-| Firestore Rules mới (`DRAFT_firestore.rules`) | `PARTIAL` | Pass ESLint 0 lỗi; chưa deploy đè lên DB live để bảo vệ dữ liệu thật |
-| Server-side Firebase Admin DB | `NOT_CONFIGURED` | Chưa cấu hình service account (Starter Tier dùng Client SDK + Rules) |
-| AI Solution Advisor | `LIVE` | Dual-mode: Gemini server-side khi có `GEMINI_API_KEY`, fallback Rule-based Engine |
-| Checkout / Orders (`/api/orders`) | `PARTIAL` | Tính lại giá server-side, chặn fake paid/e-invoice; chưa có cổng thanh toán thật |
-| VNPay / PayOS / E-Invoice | `NOT_CONFIGURED` | Tắt an toàn cho đến khi có credentials & webhook đối soát |
-| Domain Registrar API | `NOT_CONFIGURED` | Chưa đấu nối nhà đăng ký chính thức |
-| Email giao dịch (SMTP / Resend) | `NOT_CONFIGURED` | Chưa cấu hình provider gửi email |
-| SEO Indexing | `DISABLED` | Đặt `noindex, nofollow` trong Pre-Commercial |
-| Demo Role Switcher | `DISABLED` | Tắt tự động ngoài môi trường dev/demo |
+| Tích hợp | Trạng thái | Biến môi trường cần thiết | Ghi chú |
+|---|---|---|---|
+| Domain Lookup (RDAP / DoH) | `VERIFIED` | (Không yêu cầu) | Chạy trực tiếp trên `GET /api/domain-check`. |
+| Firebase Client SDK | `IMPLEMENTED` | `firebase-applet-config.json` | Đã cấu hình sẵn; cần xác minh Authorized Domains trên domain live. |
+| Firebase Admin SDK & Named DB | `BLOCKED_OWNER_ACTION` | `FIREBASE_SERVICE_ACCOUNT_JSON`, `FIREBASE_DATABASE_ID` | An toàn fail-closed; báo `NOT_CONFIGURED` hoặc `DATABASE_MISMATCH` rõ ràng. |
+| Gemini AI Advisor | `IMPLEMENTED` | `GEMINI_API_KEY` | Tự động dùng server-side proxy nếu có khóa; fallback Rule-based Engine nếu không có. |
+| Facebook OAuth 2.0 | `NOT_CONFIGURED` | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`, `SESSION_SECRET` | Tùy chọn; stateless HMAC cookie an toàn (`HttpOnly; Secure; SameSite=None; Partitioned`). |
+| Transactional Email (Resend) | `NOT_CONFIGURED` | `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | 11 template sẵn sàng; tuyệt đối không giả lập gửi thành công. |
+| PayOS Payment Gateway | `BLOCKED_OWNER_ACTION` | `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_MERCHANT_ACCOUNT_NUMBER`, `WEBHOOK_SIGNING_SECRET` | Khóa cứng `LIVE_PAYMENT_ENABLED=false` cho tới khi hoàn tất G18. |
+| VietQR / Bank Transfer Fallback | `NOT_CONFIGURED` | `COMPANY_BANK_ACCOUNT`, `VIETQR_BANK_BIN`, `VIETQR_ACCOUNT_NAME` | Chỉ đối soát thủ công maker-checker. |
+| VNPay / MoMo / ZaloPay / Stripe / PayPal | `NOT_CONFIGURED` | Xem `.env.example` | Tùy chọn mở rộng giai đoạn sau. |
+| E-Invoice Provider | `BLOCKED_OWNER_ACTION` | `EINVOICE_PROVIDER_API_KEY` | Chờ hợp đồng nhà cung cấp & rà soát thuế. |
+| Domain Registrar Live API | `NOT_CONFIGURED` | `DOMAIN_REGISTRAR_API_KEY`, `DOMAIN_REGISTRAR_ENDPOINT` | Đang áp dụng cấp phát thủ công. |
+| Sentry / Upstash Redis | `NOT_CONFIGURED` | `SENTRY_DSN`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Fallback an toàn sang in-memory rate limit. |

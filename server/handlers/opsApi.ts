@@ -1,9 +1,20 @@
 import type { Request, Response } from 'express';
 import { applyApiSecurityHeaders, checkRateLimit, getClientIp, parseJsonBody } from '../httpUtils.js';
 import { requireAuth, resolveActor } from '../lib/auth.js';
-import { rejectSpoofedRoleClaim } from '../lib/authorization.js';
+import { isGlobalAdminActor, rejectSpoofedRoleClaim } from '../lib/authorization.js';
 import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js';
+import { hasPermission } from '../lib/permissions.js';
 import { parseDocIdParam } from '../lib/validation.js';
+import {
+  EMAIL_DNS_REQUIREMENTS,
+  EMAIL_TEMPLATE_REGISTRY,
+  getEmailProviderConfig,
+  getEmailTemplateByKey,
+  listEmailDeliveryLogs,
+  renderEmailTemplate,
+  type EmailTemplateKey,
+} from '../services/emailService.js';
+import { buildProductionReadinessSummary } from '../services/readinessService.js';
 import {
   AUTOMATION_WORKFLOW_TEMPLATES_20,
   getServerExecutiveKpis,
@@ -116,6 +127,82 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
       return;
     }
 
+    if (action === 'email_templates') {
+      if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const emailCfg = getEmailProviderConfig();
+      sendSuccess(
+        res,
+        200,
+        {
+          provider: emailCfg.provider,
+          configured: emailCfg.configured,
+          fromDomain: emailCfg.fromDomain,
+          maxRetryAttempts: emailCfg.maxRetryAttempts,
+          templates: EMAIL_TEMPLATE_REGISTRY,
+          dnsRequirements: EMAIL_DNS_REQUIREMENTS,
+          count: EMAIL_TEMPLATE_REGISTRY.length,
+        },
+        requestId
+      );
+      return;
+    }
+
+    if (action === 'email_logs') {
+      if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được xem nhật ký email.');
+      }
+      const limit = Number(req.query?.limit ?? 50);
+      sendSuccess(
+        res,
+        200,
+        {
+          logs: listEmailDeliveryLogs(limit),
+          provider: getEmailProviderConfig().provider,
+          configured: getEmailProviderConfig().configured,
+        },
+        requestId
+      );
+      return;
+    }
+
+    if (action === 'email_preview') {
+      if (req.method !== 'POST') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được xem trước mẫu email.');
+      }
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const rawKey = typeof body.templateKey === 'string' ? body.templateKey.trim() : '';
+      if (!getEmailTemplateByKey(rawKey)) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Mã mẫu email không hợp lệ.');
+      }
+      const rawVars =
+        body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
+          ? (body.variables as Record<string, unknown>)
+          : {};
+      const variables: Record<string, string> = {};
+      for (const [k, v] of Object.entries(rawVars)) {
+        if (typeof v === 'string' || typeof v === 'number') {
+          variables[k] = String(v);
+        }
+      }
+      sendSuccess(res, 200, renderEmailTemplate(rawKey as EmailTemplateKey, variables), requestId);
+      return;
+    }
+
+    if (action === 'readiness_summary') {
+      if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+      const actor = await requireAuth(req);
+      if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+        throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được truy cập trung tâm sẵn sàng sản xuất.');
+      }
+      sendSuccess(res, 200, buildProductionReadinessSummary(), requestId);
+      return;
+    }
+
     if (await handlePaymentAction(action, req, res, requestId)) {
       return;
     }
@@ -123,7 +210,7 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'Thiếu hoặc sai tham số action (hỗ trợ: kpis, verify_referral, automation, automation_templates, automation_run, automation_replay).'
+      'Thiếu hoặc sai tham số action (hỗ trợ: kpis, verify_referral, automation, automation_templates, automation_run, automation_replay, email_templates, email_logs, email_preview, readiness_summary).'
     );
   } catch (err) {
     sendError(res, err, requestId);

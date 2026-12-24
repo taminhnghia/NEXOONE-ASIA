@@ -191,7 +191,7 @@ function resolveResultBaseUrl(environment: PaymentEnvironmentMode): string {
   }
   const devUrl = (process.env.APP_URL || '').trim().replace(/\/$/, '');
   if (devUrl && (devUrl.startsWith('https://') || devUrl.startsWith('http://localhost'))) return devUrl;
-  return 'https://nexo-one-drab.vercel.app';
+  return 'https://nexoone-asia.vercel.app';
 }
 
 function checkPaymentFeatureGate(mode: PaymentEnvironmentMode, providerId: PaymentProviderId): void {

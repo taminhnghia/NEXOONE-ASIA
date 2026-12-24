@@ -93,7 +93,7 @@ export const OFFICIAL_PLANNED_DOMAIN = 'nexoone.asia';
 export const OFFICIAL_DOMAIN = 'nexoone.asia';
 export const OFFICIAL_SITE_URL = (process.env.OFFICIAL_SITE_URL || 'https://nexoone.asia').trim().replace(/\/+$/, '');
 export const OFFICIAL_PLANNED_URL = OFFICIAL_SITE_URL;
-export const VERCEL_FALLBACK_URL = (process.env.VERCEL_FALLBACK_URL || 'https://nexo-one-drab.vercel.app')
+export const VERCEL_FALLBACK_URL = (process.env.VERCEL_FALLBACK_URL || 'https://nexoone-asia.vercel.app')
   .trim()
   .replace(/\/+$/, '');
 
@@ -114,6 +114,17 @@ export function getAllowedOrigins(): string[] {
   const vercelUrl = (process.env.VERCEL_URL || '').trim();
   if (vercelUrl) {
     origins.add(`https://${vercelUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`);
+  }
+  const legacyOrigins = (process.env.LEGACY_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const legacy of legacyOrigins) {
+    try {
+      origins.add(new URL(legacy).origin);
+    } catch {
+      // ignore invalid legacy origin
+    }
   }
   return Array.from(origins);
 }
@@ -238,8 +249,8 @@ export function getPublicRuntimeConfig() {
   const featureFlags = getServerFeatureFlags();
 
   return {
-    appName: 'NEXO ONE',
-    version: 'V3.9.9',
+    appName: 'NEXO ONE ASIA',
+    version: 'V4.0.0',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),

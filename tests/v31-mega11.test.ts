@@ -35,10 +35,10 @@ import { CLIENT_REFERENCE_PROJECTS, INTEGRATION_REGISTRY } from '../src/data/eco
 describe('Mega 11 — Official Domain Synchronization & Policy Locks', () => {
   it('synchronizes OFFICIAL_SITE_URL and VERCEL_FALLBACK_URL across client and server', () => {
     expect(OFFICIAL_SITE_URL).toBe('https://nexoone.asia');
-    expect(VERCEL_FALLBACK_URL).toBe('https://nexo-one-drab.vercel.app');
+    expect(VERCEL_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
     expect(SERVER_OFFICIAL_SITE_URL).toBe('https://nexoone.asia');
-    expect(SERVER_VERCEL_FALLBACK_URL).toBe('https://nexo-one-drab.vercel.app');
-    expect(CLIENT_ENV.version).toBe('V3.9.9');
+    expect(SERVER_VERCEL_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
+    expect(CLIENT_ENV.version).toBe('V4.0.0');
     expect(buildOfficialUrl('/r/PARTNER01')).toBe('https://nexoone.asia/r/PARTNER01');
   });
 
@@ -46,7 +46,7 @@ describe('Mega 11 — Official Domain Synchronization & Policy Locks', () => {
     const allowed = getAllowedOrigins();
     expect(allowed).toContain('https://nexoone.asia');
     expect(allowed).toContain('https://www.nexoone.asia');
-    expect(allowed).toContain('https://nexo-one-drab.vercel.app');
+    expect(allowed).toContain('https://nexoone-asia.vercel.app');
   });
 
   it('preserves noindex, nofollow in index.html and Disallow: / in public/robots.txt', () => {

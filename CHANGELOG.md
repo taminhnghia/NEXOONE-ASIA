@@ -1,4 +1,23 @@
-# CHANGELOG — NEXO ONE
+# CHANGELOG — NEXO ONE ASIA
+
+## V4.0.0 — Final Integration & Commercial Readiness (2026-12-24)
+
+### Repository Migration & Build Stability
+- Migrated repository & Vercel defaults from `NEXO-One` / `nexo-one-drab.vercel.app` to `https://github.com/taminhnghia/NEXOONE-ASIA` and `https://nexoone-asia.vercel.app` (with optional `LEGACY_ALLOWED_ORIGINS` transition compatibility).
+- Fixed Vercel `npm install` peer conflict by upgrading `devDependencies.esbuild` from `^0.25.0` to `^0.28.0` for compatibility with `vite@8` and `tsx`.
+- Synchronized version to `V4.0.0` across `package.json`, `src/config/env.ts`, `server/envConfig.ts`, `src/data/paymentCore.ts`, and regression tests.
+
+### New Capabilities
+- **Email & Notification Center** (`server/services/emailService.ts`): Added 11 HTML-escaped transactional templates, honest `NOT_CONFIGURED` delivery behavior, retry metadata (max 3 attempts), masked recipient delivery logs, user opt-out handling, and SPF/DKIM/DMARC DNS specifications for `nexoone.asia`.
+- **Owner Action Center** (`/admin/production-readiness` & `server/services/readinessService.ts`): Added unified admin readiness view and zero-secret RBAC-protected `/api/ops?action=readiness_summary` endpoint (keeping Vercel `api/` function budget at 12/12).
+- **Consolidated `/api/ops` Actions**: Added `email_templates`, `email_logs` (admin-only), `email_preview` (admin-only), and `readiness_summary` (admin-only).
+
+### Safety Locks Preserved
+- `BUSINESS_MODE=precommercial`, `<meta name="robots" content="noindex, nofollow" />`, all 6 payment flags locked `false`, no live DB writes or live rules deployments performed.
+
+### Verification
+- Vitest: `21 passed | 1 skipped (22 files)` · `297 passed | 13 skipped (310 tests)`.
+- TypeScript (`tsc --noEmit`) & production Vite build: verified.
 
 ## V1.2.1 — Commercial Frontend & Business Integration (2026-12-21)
 

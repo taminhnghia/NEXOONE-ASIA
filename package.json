@@ -1,7 +1,7 @@
 {
-  "name": "nexo-one",
+  "name": "nexo-one-asia",
   "private": true,
-  "version": "3.9.9",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",

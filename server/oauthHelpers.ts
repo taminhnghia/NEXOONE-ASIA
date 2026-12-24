@@ -193,8 +193,19 @@ export function isAllowedRequestOrigin(req: Request): boolean {
   const staticAllowed = new Set([
     'https://nexoone.asia',
     'https://www.nexoone.asia',
-    'https://nexo-one-drab.vercel.app',
+    'https://nexoone-asia.vercel.app',
   ]);
+  const legacyOrigins = (process.env.LEGACY_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const legacy of legacyOrigins) {
+    try {
+      staticAllowed.add(new URL(legacy).origin);
+    } catch {
+      // ignore invalid legacy origin
+    }
+  }
   return staticAllowed.has(parsedOrigin);
 }
 
