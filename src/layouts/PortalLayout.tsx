@@ -1,10 +1,12 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Menu, X, Sun, Moon, ArrowLeft, ShieldAlert, Building2 } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, X, Sun, Moon, ArrowLeft, ShieldAlert, Building2, LogOut, Loader2 } from 'lucide-react';
 import { NexoLogo } from '../components/common/NexoLogo';
 import { NotificationBell } from '../components/common/NotificationBell';
+import { AccountMenu } from '../components/common/AccountMenu';
 import { PageTransition, RouteLoadingFallback } from '../components/common/MotionPrimitives';
 import { useNexoStore } from '../stores/useNexoStore';
+import { useAuth } from '../contexts/AuthContext';
 import { ROLE_DEFINITIONS } from '../config/roles';
 
 export interface PortalNavItem {
@@ -28,6 +30,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
   showOrgSwitcher = false,
 }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarLoggingOut, setSidebarLoggingOut] = useState(false);
   const activeRole = useNexoStore((s) => s.activeRole);
   const setActiveRole = useNexoStore((s) => s.setActiveRole);
   const activeOrgId = useNexoStore((s) => s.activeOrgId);
@@ -35,7 +38,22 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
   const organizations = useNexoStore((s) => s.db.organizations);
   const darkMode = useNexoStore((s) => s.darkMode);
   const toggleDarkMode = useNexoStore((s) => s.toggleDarkMode);
+  const { signOutAll, member, firebaseUser } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleSidebarLogout = async () => {
+    if (sidebarLoggingOut) return;
+    setSidebarLoggingOut(true);
+    setSidebarOpen(false);
+    try {
+      await signOutAll();
+      setActiveRole('visitor');
+      navigate('/auth/login', { replace: true });
+    } finally {
+      setSidebarLoggingOut(false);
+    }
+  };
 
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -176,14 +194,34 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           })}
         </nav>
 
-        <div className="p-3 border-t border-[#E4E7EC] dark:border-slate-800">
+        <div className="p-3 border-t border-[#E4E7EC] dark:border-slate-800 space-y-1">
+          {(member?.email || firebaseUser?.email) && (
+            <p className="px-3 pb-1 text-[11px] text-[#667085] dark:text-slate-400 truncate">
+              {member?.email || firebaseUser?.email}
+            </p>
+          )}
           <Link
             to="/"
-            className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#667085] dark:text-slate-400 hover:text-[#155EEF] rounded-md"
+            onClick={() => setSidebarOpen(false)}
+            className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#667085] dark:text-slate-400 hover:text-[#155EEF] hover:bg-[#F7F9FC] dark:hover:bg-slate-800 rounded-md transition-colors"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
             Quay về website chính
           </Link>
+          <button
+            type="button"
+            disabled={sidebarLoggingOut}
+            onClick={() => void handleSidebarLogout()}
+            data-testid="sidebar-logout-btn"
+            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#DC2626] hover:bg-red-50 dark:hover:bg-red-950/30 rounded-md transition-colors disabled:opacity-60"
+          >
+            {sidebarLoggingOut ? (
+              <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+            ) : (
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>{sidebarLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất / Logout'}</span>
+          </button>
         </div>
       </aside>
 
@@ -233,6 +271,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
             </button>
 
             <NotificationBell />
+            <AccountMenu area={area} />
           </div>
         </header>
 

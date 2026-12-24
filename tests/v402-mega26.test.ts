@@ -40,7 +40,7 @@ describe('Super Mega Prompt 26 (V4.0.2) — ERR_REQUIRE_ESM Root Cause Fix & Bac
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
     ) as { version: string; dependencies: Record<string, string>; scripts?: Record<string, string> };
-    expect(pkg.version).toBe('5.2.0');
+    expect(pkg.version).toBe('5.3.0');
     expect(pkg.dependencies['firebase-admin']).toMatch(/^13\./);
     expect(pkg.scripts?.['smoke:runtime']).toContain('--no-experimental-require-module');
 
@@ -67,7 +67,7 @@ describe('Super Mega Prompt 26 (V4.0.2) — ERR_REQUIRE_ESM Root Cause Fix & Bac
     const mock = createMockRes();
     await healthHandler(req, mock.res);
     expect(mock.getStatus()).toBe(200);
-    expect(mock.getBody().version).toBe('V5.2.0');
+    expect(mock.getBody().version).toBe('V5.3.0');
     expect(mock.getBody().ok).toBe(true);
     expect(mock.getBody().requestId).toBeTruthy();
     expect(mock.getHeaders()['x-request-id']).toBeTruthy();
@@ -103,9 +103,9 @@ describe('Super Mega Prompt 26 (V4.0.2) — ERR_REQUIRE_ESM Root Cause Fix & Bac
   });
 
   it('preserves V4.0.2 version sync, 7-gate commercial launch lock, all 6 payment flags false, and api <= 12', () => {
-    expect(CLIENT_ENV.version).toBe('V5.2.0');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V5.2.0');
-    expect(getPublicRuntimeConfig().version).toBe('V5.2.0');
+    expect(CLIENT_ENV.version).toBe('V5.3.0');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V5.3.0');
+    expect(getPublicRuntimeConfig().version).toBe('V5.3.0');
 
     const control = evaluateCommercialLaunchGates();
     expect(control.canActivateCommercial).toBe(false);

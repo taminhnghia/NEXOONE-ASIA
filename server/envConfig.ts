@@ -7,7 +7,7 @@ import {
 import type { PaymentFeatureFlags } from '../src/data/paymentCore.js';
 
 export type ServerAppEnv = 'development' | 'preview' | 'production';
-export type ServerBusinessMode = 'demo' | 'precommercial' | 'commercial';
+export type ServerBusinessMode = 'development' | 'demo' | 'precommercial' | 'commercial' | 'maintenance';
 
 function isConfiguredSecret(val: string | undefined): boolean {
   const trimmed = (val || '').trim();
@@ -55,6 +55,8 @@ export function getServerBusinessMode(): ServerBusinessMode {
   const raw = (process.env.BUSINESS_MODE || '').trim().toLowerCase();
   if (raw === 'commercial') return 'commercial';
   if (raw === 'demo') return 'demo';
+  if (raw === 'development' || raw === 'dev') return 'development';
+  if (raw === 'maintenance') return 'maintenance';
   return 'precommercial';
 }
 
@@ -250,7 +252,7 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE ASIA',
-    version: 'V5.2.0',
+    version: 'V5.3.0',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),

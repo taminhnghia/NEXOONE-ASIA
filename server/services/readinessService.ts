@@ -18,6 +18,7 @@ import {
 
 export type ReadinessStatusLabel =
   | 'CONFIGURED'
+  | 'OWNER_CONFIRMED'
   | 'VERIFIED'
   | 'IMPLEMENTED'
   | 'PARTIAL'
@@ -170,7 +171,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       mandatory: true,
       status: 'BLOCKED_OWNER_ACTION',
       blockerReason:
-        'Cần push bản V5.2.0 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), 0 lỗi ERR_REQUIRE_ESM và redirect www -> apex (308).',
+        'Cần push bản V5.3.0 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
     },
     {
       gate: 'G18',
@@ -228,6 +229,99 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
         ? 'Tất cả cổng nghiệm thu bắt buộc đã đạt VERIFIED.'
         : `Đang khóa chế độ Pre-Commercial (${blockingGates.length}/${gates.length} cổng chưa hoàn tất: ${blockingGates.join(', ')}).`,
     gates,
+  };
+}
+
+export interface ControlledLaunchStep {
+  step: number;
+  titleVi: string;
+  descriptionVi: string;
+  automated: boolean;
+}
+
+export const CONTROLLED_LAUNCH_STEPS: ReadonlyArray<ControlledLaunchStep> = [
+  { step: 1, titleVi: 'Kiểm định 7 cổng bắt buộc', descriptionVi: 'Đối chiếu G16, G17, G18, EMAIL, LEGAL_TAX, SECURITY, OWNER.', automated: true },
+  { step: 2, titleVi: 'Hiển thị blocker còn mở', descriptionVi: 'Liệt kê minh bạch mọi hạng mục chưa đạt VERIFIED (không bỏ qua).', automated: true },
+  { step: 3, titleVi: 'Xem trước tác động mở bán', descriptionVi: 'Hiển thị thay đổi BUSINESS_MODE, SEO indexing và các cờ thanh toán.', automated: true },
+  { step: 4, titleVi: 'Xác nhận bởi Super Admin', descriptionVi: 'Chỉ chủ sở hữu email đã xác thực mới được gửi yêu cầu phê duyệt.', automated: true },
+  { step: 5, titleVi: 'Ghi nhật ký phê duyệt & bằng chứng', descriptionVi: 'Lưu audit log bất biến về quyết định và thời điểm phê duyệt.', automated: true },
+  { step: 6, titleVi: 'Áp dụng biến môi trường trên Vercel', descriptionVi: 'Hệ thống sinh hướng dẫn thủ công chính xác; KHÔNG tự ý ghi đè env production.', automated: false },
+  { step: 7, titleVi: 'Kiểm tra sức khỏe sau kích hoạt', descriptionVi: 'Chạy /api/health, /api/health?probe=db, webhook & Sentry sau redeploy.', automated: false },
+  { step: 8, titleVi: 'Sẵn sàng Rollback khẩn cấp', descriptionVi: 'Đặt lại BUSINESS_MODE=precommercial hoặc maintenance và tắt cờ thanh toán.', automated: false },
+];
+
+export interface OwnerApprovalEntry {
+  id: string;
+  actorEmail: string;
+  targetMode: string;
+  decision: 'APPROVED_PILOT' | 'REQUEST_COMMERCIAL' | 'EMERGENCY_ROLLBACK';
+  note: string;
+  blockingGatesAtTime: string[];
+  createdAt: string;
+}
+
+const gLaunch = globalThis as typeof globalThis & {
+  __nexoOwnerApprovalHistory?: OwnerApprovalEntry[];
+};
+const ownerApprovalHistory: OwnerApprovalEntry[] = gLaunch.__nexoOwnerApprovalHistory ?? [];
+gLaunch.__nexoOwnerApprovalHistory = ownerApprovalHistory;
+
+export function getCommercialApprovalHistory(): OwnerApprovalEntry[] {
+  return ownerApprovalHistory.slice(0, 30);
+}
+
+export function recordCommercialApprovalDecision(input: {
+  actorEmail: string;
+  targetMode: string;
+  decision: OwnerApprovalEntry['decision'];
+  note: string;
+}): {
+  ok: boolean;
+  entry: OwnerApprovalEntry;
+  blocked: boolean;
+  blockingGates: string[];
+  manualVercelInstructions: string[];
+} {
+  const control = evaluateCommercialLaunchGates();
+  const isCommercialRequest = input.decision === 'REQUEST_COMMERCIAL' || input.targetMode === 'commercial';
+  const blocked = isCommercialRequest && !control.canActivateCommercial;
+
+  const entry: OwnerApprovalEntry = {
+    id: `apr_${Date.now()}`,
+    actorEmail: input.actorEmail,
+    targetMode: input.targetMode,
+    decision: input.decision,
+    note: input.note.slice(0, 400),
+    blockingGatesAtTime: control.blockingGates,
+    createdAt: new Date().toISOString(),
+  };
+  ownerApprovalHistory.unshift(entry);
+  if (ownerApprovalHistory.length > 50) ownerApprovalHistory.length = 50;
+
+  const manualVercelInstructions =
+    input.decision === 'EMERGENCY_ROLLBACK'
+      ? [
+          'Trên Vercel → Environment Variables: đặt BUSINESS_MODE=precommercial (hoặc maintenance).',
+          'Đặt PAYMENT_ENABLED=false, LIVE_PAYMENT_ENABLED=false, AUTO_REFUND_ENABLED=false, REAL_PAYOUT_ENABLED=false, AUTO_SETTLEMENT_ENABLED=false.',
+          'Redeploy hoặc Promote lại bản deployment ổn định gần nhất.',
+        ]
+      : blocked
+        ? [
+            `Chưa thể kích hoạt commercial do còn ${control.blockingGates.length} cổng chặn: ${control.blockingGates.join(', ')}.`,
+            'Hoàn tất xác minh độc lập từng cổng và giữ nguyên BUSINESS_MODE=precommercial trên Vercel.',
+          ]
+        : [
+            'Trên Vercel → Environment Variables: đặt BUSINESS_MODE=commercial theo từng giai đoạn.',
+            'Chỉ bật PAYMENT_ENABLED=true & LIVE_PAYMENT_ENABLED=true sau khi xác nhận đối soát đơn thật giá trị nhỏ.',
+            'Redeploy và chạy ngay kiểm tra /api/health, webhook PayOS/Resend và Sentry.',
+          ];
+
+  return {
+    ok: !blocked,
+    entry,
+    blocked,
+    blockingGates: control.blockingGates,
+    manualVercelInstructions,
   };
 }
 
@@ -494,7 +588,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['SENTRY_DSN'],
       missingEnvVars: findMissingEnvVars(['SENTRY_DSN']),
       consoleUrl: 'https://sentry.io',
-      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@5.2.0).',
+      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@5.3.0).',
       stepsVi: [
         'Owner đã thêm SENTRY_DSN trên Vercel Production (chỉ dùng phía máy chủ, không thêm VITE_ prefix).',
         'Chạy nút Kiểm tra an toàn để gửi event info thử nghiệm (không PII/secret) tới Sentry Store API.',
@@ -515,7 +609,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
       missingEnvVars: findMissingEnvVars(['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']),
       consoleUrl: 'https://console.upstash.com',
-      instructions: 'Tùy chọn tăng tốc sau này. Trong V5.2.0, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
+      instructions: 'Tùy chọn tăng tốc sau này. Trong V5.3.0, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
       stepsVi: [
         'Không bắt buộc cấu hình để mở bán thương mại giai đoạn đầu.',
         'Khi lưu lượng tăng cao, có thể tạo database Redis trên Upstash và thêm REST URL/Token.',

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/firestore';
-import { getServerBusinessMode } from '../envConfig.js';
+import { getServerBusinessMode, type ServerBusinessMode } from '../envConfig.js';
 import type { AuthenticatedActor } from '../lib/auth.js';
 import {
   assertActiveAuthenticatedActor,
@@ -92,7 +92,7 @@ export interface AutomationDispatchInput {
   maxRetries?: number;
   simulateFailure?: boolean;
   existingStateByKey?: Record<string, AutomationExecutionState>;
-  businessMode?: 'demo' | 'precommercial' | 'commercial';
+  businessMode?: ServerBusinessMode;
 }
 
 export interface AutomationDispatchResult {

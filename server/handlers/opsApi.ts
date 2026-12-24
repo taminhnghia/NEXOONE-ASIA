@@ -31,6 +31,9 @@ import {
 } from '../services/automationScheduler.js';
 import {
   buildProductionReadinessSummary,
+  CONTROLLED_LAUNCH_STEPS,
+  getCommercialApprovalHistory,
+  recordCommercialApprovalDecision,
   runSafeReadinessTest,
   type SafeTestKey,
 } from '../services/readinessService.js';
@@ -445,6 +448,52 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
       const result = await runSafeReadinessTest(rawKey as SafeTestKey);
       sendSuccess(res, 200, result, requestId);
       return;
+    }
+
+    if (action === 'commercial_approval') {
+      const actor = await requireAuth(req);
+      if (req.method === 'GET') {
+        if (!isGlobalAdminActor(actor) && !hasPermission(actor.role, 'audit:read')) {
+          throw new AppError(403, 'FORBIDDEN', 'Chỉ quản trị viên mới được xem lịch sử phê duyệt thương mại.');
+        }
+        sendSuccess(
+          res,
+          200,
+          {
+            steps: CONTROLLED_LAUNCH_STEPS,
+            history: getCommercialApprovalHistory(),
+          },
+          requestId
+        );
+        return;
+      }
+      if (req.method === 'POST') {
+        if (actor.role !== 'super_admin') {
+          throw new AppError(403, 'FORBIDDEN', 'Chỉ Super Admin mới được ghi nhận phê duyệt hoặc rollback thương mại.');
+        }
+        const body = parseJsonBody(req);
+        rejectSpoofedRoleClaim(body);
+        const decision =
+          body.decision === 'APPROVED_PILOT' ||
+          body.decision === 'REQUEST_COMMERCIAL' ||
+          body.decision === 'EMERGENCY_ROLLBACK'
+            ? body.decision
+            : null;
+        if (!decision) {
+          throw new AppError(400, 'VALIDATION_ERROR', 'Giá trị decision không hợp lệ.');
+        }
+        const targetMode = typeof body.targetMode === 'string' ? body.targetMode.trim().toLowerCase() : 'precommercial';
+        const note = typeof body.note === 'string' ? body.note : '';
+        const outcome = recordCommercialApprovalDecision({
+          actorEmail: actor.email || actor.uid,
+          targetMode,
+          decision,
+          note,
+        });
+        sendSuccess(res, outcome.blocked ? 409 : 200, outcome, requestId);
+        return;
+      }
+      throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
     }
 
     await ensureFirebaseAdminInitialized();

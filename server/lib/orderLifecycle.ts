@@ -1,5 +1,5 @@
 /**
- * NEXO ONE ASIA V5.2.0 — Canonical Order Lifecycle 360 State Machine
+ * NEXO ONE ASIA V5.3.0 — Canonical Order Lifecycle 360 State Machine
  * Enforces valid state transitions across all 11 commercial order states.
  * Pure TypeScript module — zero external dependencies.
  */

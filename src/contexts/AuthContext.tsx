@@ -18,6 +18,22 @@ export type MemberProvider = 'google' | 'facebook' | 'password';
 
 export const SUPER_ADMIN_EMAILS = ['taminhnghia.com@gmail.com', 'unicoffee.vn@gmail.com'] as const;
 
+export const LOGOUT_BROADCAST_KEY = 'nexo_auth_logout_at';
+export const AUTH_BROADCAST_CHANNEL = 'nexo_auth_sync';
+
+export function safeInternalRedirectPath(raw: string | null | undefined, fallback = '/'): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return fallback;
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('/http:') || lower.startsWith('/https:') || lower.includes('javascript:')) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 export function isVerifiedSuperAdminEmail(email: string | null | undefined, emailVerified: boolean | undefined): boolean {
   if (!email || !emailVerified) return false;
   const normalized = email.trim().toLowerCase();
@@ -576,31 +592,110 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [addToast, facebookStatus.profile?.id, firebaseUser, member]
   );
 
+  const clearClientAuthCaches = useCallback((fbProfileId?: string) => {
+    try {
+      if (fbProfileId) {
+        localStorage.removeItem(getFacebookStorageKey(fbProfileId));
+      }
+      const keysToClear: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (k.startsWith('nexo_fb_') || k.startsWith('nexo_auth_token') || k.startsWith('nexo_session_')) {
+          keysToClear.push(k);
+        }
+      }
+      keysToClear.forEach((k) => localStorage.removeItem(k));
+      sessionStorage.clear();
+    } catch {
+      // ignore storage access errors in private iframes
+    }
+    useNexoStore.getState().setActiveRole('visitor');
+  }, []);
+
+  // Synchronize logout across multiple open browser tabs
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleRemoteLogout = () => {
+      setFirebaseMember(null);
+      setFbExtra({ phone: '', companyName: '' });
+      setFacebookStatus((prev) => ({ ...prev, connected: false, profile: undefined }));
+      clearClientAuthCaches();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LOGOUT_BROADCAST_KEY && e.newValue) {
+        handleRemoteLogout();
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        channel = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+        channel.onmessage = (event) => {
+          if (event.data?.type === 'LOGOUT') {
+            handleRemoteLogout();
+          }
+        };
+      } catch {
+        channel = null;
+      }
+    }
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      channel?.close();
+    };
+  }, [clearClientAuthCaches]);
+
   const signOutAll = useCallback(async () => {
     setAuthError(null);
     setAuthNotice(null);
+    let fbError = false;
     if (firebaseUser) {
-      await firebaseSignOut(auth);
+      try {
+        await firebaseSignOut(auth);
+      } catch {
+        fbError = true;
+      }
       setFirebaseMember(null);
     }
-    if (facebookStatus.connected) {
-      try {
-        await fetch('/api/auth/facebook/logout', { method: 'POST', credentials: 'include' });
-      } catch {
-        // ignore network error during logout
-      }
-      if (facebookStatus.profile?.id) {
-        try {
-          localStorage.removeItem(getFacebookStorageKey(facebookStatus.profile.id));
-        } catch {
-          // ignore
-        }
-      }
-      setFbExtra({ phone: '', companyName: '' });
-      setFacebookStatus((prev) => ({ ...prev, connected: false, profile: undefined }));
+    try {
+      await fetch('/api/auth/facebook?action=logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // ignore network error during server cookie cleanup
     }
-    addToast({ type: 'info', title: 'Đã đăng xuất khỏi tài khoản thành viên.' });
-  }, [addToast, facebookStatus.connected, facebookStatus.profile?.id, firebaseUser]);
+    clearClientAuthCaches(facebookStatus.profile?.id);
+    setFbExtra({ phone: '', companyName: '' });
+    setFacebookStatus((prev) => ({ ...prev, connected: false, profile: undefined }));
+
+    // Broadcast logout to all open tabs
+    try {
+      localStorage.setItem(LOGOUT_BROADCAST_KEY, String(Date.now()));
+    } catch {
+      // ignore
+    }
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        const ch = new BroadcastChannel(AUTH_BROADCAST_CHANNEL);
+        ch.postMessage({ type: 'LOGOUT', at: Date.now() });
+        ch.close();
+      } catch {
+        // ignore
+      }
+    }
+
+    if (fbError) {
+      addToast({
+        type: 'warning',
+        title: 'Đã xóa phiên cục bộ nhưng chưa hoàn tất đăng xuất Firebase. Vui lòng thử lại.',
+      });
+    } else {
+      addToast({ type: 'info', title: 'Đã đăng xuất an toàn khỏi hệ thống.' });
+    }
+  }, [addToast, clearClientAuthCaches, facebookStatus.profile?.id, firebaseUser]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

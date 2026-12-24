@@ -1,5 +1,5 @@
 export type AppEnv = 'development' | 'preview' | 'production';
-export type BusinessMode = 'demo' | 'precommercial' | 'commercial';
+export type BusinessMode = 'development' | 'demo' | 'precommercial' | 'commercial' | 'maintenance';
 
 function parseAppEnv(raw: string | undefined): AppEnv {
   const v = (raw || '').trim().toLowerCase();
@@ -12,6 +12,8 @@ function parseBusinessMode(raw: string | undefined): BusinessMode {
   const v = (raw || '').trim().toLowerCase();
   if (v === 'commercial') return 'commercial';
   if (v === 'demo') return 'demo';
+  if (v === 'development' || v === 'dev') return 'development';
+  if (v === 'maintenance') return 'maintenance';
   return 'precommercial';
 }
 
@@ -32,6 +34,7 @@ export interface ClientEnvConfig {
   isDemo: boolean;
   isPrecommercial: boolean;
   isCommercial: boolean;
+  isMaintenance: boolean;
   allowSeoIndexing: boolean;
   showDemoRoleSwitcher: boolean;
 }
@@ -55,13 +58,23 @@ export function getClientEnvConfig(): ClientEnvConfig {
     officialSiteUrl,
     officialPlannedUrl: officialSiteUrl,
     vercelFallbackUrl,
-    version: 'V5.2.0',
-    releaseChannel: businessMode === 'commercial' ? 'Commercial Production' : businessMode === 'precommercial' ? 'Pre-Commercial Production' : 'Demo Mode',
+    version: 'V5.3.0',
+    releaseChannel:
+      businessMode === 'commercial'
+        ? 'Commercial Production'
+        : businessMode === 'precommercial'
+          ? 'Pre-Commercial Production'
+          : businessMode === 'maintenance'
+            ? 'Maintenance Mode'
+            : businessMode === 'development'
+              ? 'Development Mode'
+              : 'Demo Mode',
     isDemo: businessMode === 'demo',
     isPrecommercial: businessMode === 'precommercial',
     isCommercial: businessMode === 'commercial',
+    isMaintenance: businessMode === 'maintenance',
     allowSeoIndexing: businessMode === 'commercial' && appEnv === 'production',
-    showDemoRoleSwitcher: businessMode === 'demo' || import.meta.env.DEV,
+    showDemoRoleSwitcher: businessMode === 'demo' || businessMode === 'development' || import.meta.env.DEV,
   };
 }
 
