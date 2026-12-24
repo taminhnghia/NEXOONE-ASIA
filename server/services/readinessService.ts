@@ -5,6 +5,7 @@ import {
   isValidPayOsMerchantAccountNumber,
 } from '../envConfig.js';
 import { getFirebaseConfigStatus } from '../lib/firebaseConfig.js';
+import { probeUpstashConnection } from '../lib/monitoring.js';
 import {
   EMAIL_DNS_REQUIREMENTS,
   EMAIL_TEMPLATE_REGISTRY,
@@ -29,12 +30,15 @@ export type SafeTestKey =
   | 'firestore_named_db'
   | 'firebase_auth'
   | 'payos'
+  | 'webhook'
   | 'resend'
   | 'dns_https'
   | 'sentry'
   | 'upstash'
   | 'einvoice'
   | 'domain_registrar'
+  | 'backup_recovery'
+  | 'legal_commercial'
   | 'facebook_oauth';
 
 export interface ReadinessIntegrationItem {
@@ -514,6 +518,69 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       commercialImpact: 'OPTIONAL',
       commercialBlocker: false,
     },
+    {
+      id: 'webhook',
+      name: 'Payment Webhook Security (HMAC & Idempotency)',
+      category: 'payments',
+      status: isEnvSet('WEBHOOK_SIGNING_SECRET') ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      requiredEnvVars: ['WEBHOOK_SIGNING_SECRET', 'PAYOS_CHECKSUM_KEY'],
+      missingEnvVars: findMissingEnvVars(['WEBHOOK_SIGNING_SECRET', 'PAYOS_CHECKSUM_KEY']),
+      consoleUrl: 'https://my.payos.vn',
+      instructions: 'Endpoint: https://nexoone.asia/api/ops?action=payment_webhook&provider=payos — xác minh chữ ký HMAC, chống replay & trùng giao dịch.',
+      stepsVi: [
+        'Sinh WEBHOOK_SIGNING_SECRET bằng openssl rand -hex 32 trên Vercel Production.',
+        'Cấu hình PAYOS_CHECKSUM_KEY khớp kênh thanh toán PayOS chính thức.',
+        'Đăng ký URL webhook HTTPS và chạy kiểm thử payload ký số hợp lệ/giả mạo trước G18.',
+      ],
+      verificationResult: `SigningSecret=${isEnvSet('WEBHOOK_SIGNING_SECRET') ? 'configured_unverified' : 'missing'}`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'webhook',
+      ownerAction: 'Thiết lập WEBHOOK_SIGNING_SECRET và xác minh chữ ký webhook PayOS thật.',
+      commercialImpact: 'BLOCKER',
+      commercialBlocker: true,
+    },
+    {
+      id: 'backup_recovery',
+      name: 'Backup, PITR & Disaster Recovery',
+      category: 'operations',
+      status: 'BLOCKED_OWNER_ACTION',
+      requiredEnvVars: ['FIREBASE_DATABASE_ID'],
+      missingEnvVars: findMissingEnvVars(['FIREBASE_DATABASE_ID']),
+      consoleUrl: `https://console.cloud.google.com/firestore/databases/${fbStatus.expectedDatabaseId}/backups?project=${fbStatus.projectId || 'aqueous-zephyr-v4cnq'}`,
+      instructions: 'Bật Scheduled Backups / Point-in-Time Recovery trên Google Cloud và thử khôi phục sang database phụ.',
+      stepsVi: [
+        'Mở Google Cloud Console → Firestore → Backups cho named database hiện tại.',
+        'Bật lịch sao lưu tự động hằng ngày (tối thiểu 7–30 ngày lưu trữ).',
+        'Sao lưu bản firestore.rules đang chạy trước mỗi lần triển khai.',
+      ],
+      verificationResult: 'Docs: ROLLBACK_PLAN_V500.md · Live PITR: cần chủ sở hữu xác nhận trên Cloud Console.',
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'backup_recovery',
+      ownerAction: 'Bật Scheduled Backups / PITR và lưu quy trình khôi phục.',
+      commercialImpact: 'BLOCKER',
+      commercialBlocker: true,
+    },
+    {
+      id: 'legal_commercial',
+      name: 'Legal, Privacy, SLA & Commercial Approval',
+      category: 'legal',
+      status: 'BLOCKED_OWNER_ACTION',
+      requiredEnvVars: ['BUSINESS_MODE'],
+      missingEnvVars: [],
+      consoleUrl: 'https://nexoone.asia/terms',
+      instructions: 'Rà soát điều khoản, bảo mật (NĐ 13/2023/NĐ-CP), hoàn tiền, hợp đồng đối tác/affiliate, SLA, VAT và hóa đơn điện tử.',
+      stepsVi: [
+        'Luật sư rà soát toàn bộ trang /terms, /privacy, /refund-policy, /sla.',
+        'Kế toán duyệt quy trình thuế GTGT và hóa đơn điện tử.',
+        'Chủ sở hữu ký duyệt văn bản trước khi chuyển BUSINESS_MODE=commercial.',
+      ],
+      verificationResult: `BusinessMode=${cfg.businessMode} · CommercialLock=ACTIVE`,
+      lastCheckedAt: checkedAt,
+      safeTestKey: 'legal_commercial',
+      ownerAction: 'Hoàn tất rà soát pháp lý, thuế và phê duyệt mở bán chính thức.',
+      commercialImpact: 'BLOCKER',
+      commercialBlocker: true,
+    },
   ];
 
   const counts = {
@@ -684,14 +751,46 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
         checkedAt,
       };
 
-    case 'upstash':
+    case 'upstash': {
+      const up = await probeUpstashConnection();
       return {
         testKey,
-        ok: ints.redisRateLimitConfigured,
-        status: ints.redisRateLimitConfigured ? 'PARTIAL' : 'NOT_CONFIGURED',
-        message: ints.redisRateLimitConfigured
-          ? 'Đã nhận cấu hình Upstash Redis.'
-          : 'Đang dùng in-memory rate limit fallback.',
+        ok: up.ok,
+        status: up.status,
+        message: up.message,
+        checkedAt,
+      };
+    }
+
+    case 'webhook': {
+      const missing = findMissingEnvVars(['WEBHOOK_SIGNING_SECRET', 'PAYOS_CHECKSUM_KEY']);
+      return {
+        testKey,
+        ok: missing.length === 0,
+        status: missing.length === 0 ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+        message:
+          missing.length === 0
+            ? 'Đủ khóa ký webhook. Vẫn cần kiểm thử webhook thật đã ký số trước G18 (chưa tự đánh dấu VERIFIED).'
+            : `Thiếu biến ký webhook: ${missing.join(', ')}.`,
+        checkedAt,
+      };
+    }
+
+    case 'backup_recovery':
+      return {
+        testKey,
+        ok: false,
+        status: 'BLOCKED_OWNER_ACTION',
+        message: 'Cần chủ sở hữu xác nhận đã bật Scheduled Backups / PITR trên Google Cloud Console.',
+        checkedAt,
+      };
+
+    case 'legal_commercial':
+      return {
+        testKey,
+        ok: false,
+        status: 'BLOCKED_OWNER_ACTION',
+        message: 'Cần luật sư/kế toán duyệt điều khoản, bảo mật, hoàn tiền, VAT và chữ ký duyệt của chủ sở hữu.',
         checkedAt,
       };
 

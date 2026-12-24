@@ -1,5 +1,25 @@
 # CHANGELOG — NEXO ONE ASIA
 
+## V5.0.0 — Complete Commercial Production Readiness (2026-12-24)
+
+### Commercial Platform Completion (Preserving V4.0.2 Runtime Fixes)
+- Preserved all V4.0.2 backend fixes: `firebase-admin@13.10.0` (`jwks-rsa@3.2.2` → dual CJS+ESM `jose@4.15.9`), pure-Node `/server/lib/firebaseConfig.ts`, lazy dynamic `import()` in `/server/lib/firebaseAdmin.ts`, isolated `/server/handlers/health.ts`, and strict 12/12 Vercel API budget.
+- Expanded **Email & Notification Center** (`server/services/emailService.ts`) from 11 to **18 transactional templates** with bilingual `locale: 'vi' | 'en'` rendering, HTML escaping, 24h idempotency deduplication, and read-only Resend probing.
+- Added canonical **11-state Order Lifecycle 360** state machine (`server/lib/orderLifecycle.ts`) with strict transition validation (`assertValidOrderTransition`).
+- Added pure Node.js optional **Upstash Redis** distributed rate-limiting (with automatic in-memory fallback) and **Sentry** redacted error reporting hooks (`server/lib/monitoring.ts`) with zero new npm dependencies.
+- Expanded **Production Configuration Center** (`/admin/production-readiness` & `server/services/readinessService.ts`) from 12 to **15 integration cards** (added `webhook`, `backup_recovery`, `legal_commercial`); env var presence alone never reports `VERIFIED`.
+- Added 7 V5.0.0 operational/acceptance/security docs (`PRODUCTION_SETUP_V500.md`, `COMMERCIAL_ACCEPTANCE_V500.md`, `SECURITY_AUDIT_V500.md`, `EMAIL_SETUP_GUIDE_VI.md`, `PAYOS_SETUP_GUIDE_VI.md`, `OPERATIONAL_RUNBOOK_VI.md`, `ROLLBACK_PLAN_V500.md`).
+
+### Verification
+- `runtime-smoke-check.mjs` (Node, `node --no-experimental-require-module`, `npx tsx`): **PASS** (`jose@4.15.9`, `api=12/12`).
+- Vitest: **`24 passed | 1 skipped (25 files)` · `313 passed | 13 skipped (326 tests)`** (including new `tests/v500-mega27.test.ts` 5/5).
+- `tsc --noEmit` & `npm run build`: **PASS** (0 errors).
+- Local probes: `/api/health` HTTP 200 (`V5.0.0`), `/api/ops?action=email_templates` HTTP 200 (`count: 18`), unauth `/api/orders`, `/api/leads`, `POST /api/ops?action=readiness_test` HTTP 401.
+
+## V4.0.2 — Root Cause Fix, Backend Runtime Recovery (2026-12-24)
+- Resolved live Vercel `ERR_REQUIRE_ESM` crash (`firebase-admin@14.7.0` → `jwks-rsa@4.1.0` → pure ESM `jose@6.3.1`) by pinning `firebase-admin@13.10.0` (`jose@4.15.9` dual CJS+ESM), lazy dynamic imports, and isolated `/api/health`.
+- Added `/scripts/runtime-smoke-check.mjs` and strict CI guard; verified 12/12 Vercel serverless bundles under `--no-experimental-require-module`.
+
 ## V4.0.1 — Final Stabilization, Live Acceptance & Commercial Launch Control (2026-12-24)
 
 ### Stabilization & Live Probe Fixes

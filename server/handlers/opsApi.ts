@@ -37,12 +37,15 @@ const ALLOWED_SAFE_TEST_KEYS = new Set<SafeTestKey>([
   'firestore_named_db',
   'firebase_auth',
   'payos',
+  'webhook',
   'resend',
   'dns_https',
   'sentry',
   'upstash',
   'einvoice',
   'domain_registrar',
+  'backup_recovery',
+  'legal_commercial',
   'facebook_oauth',
 ]);
 
@@ -209,7 +212,8 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
           variables[k] = String(v);
         }
       }
-      sendSuccess(res, 200, renderEmailTemplate(rawKey as EmailTemplateKey, variables), requestId);
+      const locale = body.locale === 'en' ? 'en' : 'vi';
+      sendSuccess(res, 200, renderEmailTemplate(rawKey as EmailTemplateKey, variables, locale), requestId);
       return;
     }
 

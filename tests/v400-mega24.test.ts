@@ -57,11 +57,11 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
   it('migrates repository and deployment defaults to NEXOONE-ASIA and V4.0.0', () => {
     expect(VERCEL_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
     expect(CLIENT_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
-    expect(CLIENT_ENV.version).toBe('V4.0.2');
+    expect(CLIENT_ENV.version).toBe('V5.0.0');
 
     const pub = getPublicRuntimeConfig();
     expect(pub.appName).toBe('NEXO ONE ASIA');
-    expect(pub.version).toBe('V4.0.2');
+    expect(pub.version).toBe('V5.0.0');
     expect(pub.businessMode).toBe('precommercial');
     expect(pub.allowSeoIndexing).toBe(false);
 
@@ -106,7 +106,7 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
   });
 
   it('provides all 11 transactional email templates with XSS-safe HTML escaping and DNS SPF/DKIM/DMARC records', () => {
-    expect(EMAIL_TEMPLATE_REGISTRY.length).toBe(11);
+    expect(EMAIL_TEMPLATE_REGISTRY.length).toBe(18);
     const purposes = EMAIL_DNS_REQUIREMENTS.map((r) => r.purpose);
     expect(purposes).toContain('SPF');
     expect(purposes).toContain('DKIM');
@@ -187,7 +187,7 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
       publicMock.res
     );
     expect(publicMock.getStatus()).toBe(200);
-    expect((publicMock.getBody().data as Record<string, unknown>).count).toBe(11);
+    expect((publicMock.getBody().data as Record<string, unknown>).count).toBe(18);
 
     for (const action of ['email_logs', 'readiness_summary']) {
       const m = createMockResponse();
@@ -216,7 +216,7 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
       version: string;
       devDependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe('4.0.2');
+    expect(pkg.version).toBe('5.0.0');
     expect(pkg.devDependencies.esbuild).toMatch(/^\^0\.2[78]\./);
   });
 });

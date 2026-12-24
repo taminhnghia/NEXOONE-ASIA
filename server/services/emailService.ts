@@ -7,11 +7,20 @@ export type EmailTemplateKey =
   | 'quotation_confirmation'
   | 'order_confirmation'
   | 'payment_confirmation'
+  | 'payment_failure'
   | 'service_activation'
+  | 'domain_registration_confirmation'
+  | 'domain_expiration_reminder'
   | 'renewal_reminder'
+  | 'invoice_notification'
+  | 'refund_notification'
   | 'support_ticket_update'
   | 'partner_registration'
-  | 'affiliate_commission_update';
+  | 'partner_onboarding'
+  | 'affiliate_commission_update'
+  | 'admin_alert';
+
+export type EmailLocale = 'vi' | 'en';
 
 export type EmailProviderType = 'resend' | 'sendgrid' | 'smtp' | 'none';
 
@@ -202,6 +211,76 @@ export const EMAIL_TEMPLATE_REGISTRY: ReadonlyArray<EmailTemplateDefinition> = [
     defaultEnabled: true,
     canOptOut: true,
   },
+  {
+    key: 'payment_failure',
+    labelVi: 'Thông báo thanh toán chưa thành công',
+    category: 'billing',
+    subjectTemplate: '[NEXO ONE ASIA] Thanh toán đơn {{referenceCode}} chưa hoàn tất',
+    requiredVariables: ['recipientName', 'referenceCode', 'amountLabel', 'portalUrl'],
+    descriptionVi: 'Hướng dẫn kiểm tra lại giao dịch hoặc chọn phương thức thanh toán khác.',
+    defaultEnabled: true,
+    canOptOut: false,
+  },
+  {
+    key: 'domain_registration_confirmation',
+    labelVi: 'Xác nhận đăng ký tên miền',
+    category: 'operations',
+    subjectTemplate: '[NEXO ONE ASIA] Xác nhận đăng ký tên miền {{serviceName}}',
+    requiredVariables: ['recipientName', 'serviceName', 'dueDate', 'portalUrl'],
+    descriptionVi: 'Chỉ gửi sau khi đăng ký tên miền được xác nhận thành công (thủ công hoặc qua registrar API).',
+    defaultEnabled: true,
+    canOptOut: false,
+  },
+  {
+    key: 'domain_expiration_reminder',
+    labelVi: 'Cảnh báo sắp hết hạn tên miền',
+    category: 'billing',
+    subjectTemplate: '[NEXO ONE ASIA] Tên miền {{serviceName}} sắp hết hạn ({{dueDate}})',
+    requiredVariables: ['recipientName', 'serviceName', 'dueDate', 'portalUrl'],
+    descriptionVi: 'Nhắc gia hạn tên miền trước 30/14/7/3/1 ngày để bảo vệ quyền sở hữu.',
+    defaultEnabled: true,
+    canOptOut: false,
+  },
+  {
+    key: 'invoice_notification',
+    labelVi: 'Thông báo hóa đơn & chứng từ',
+    category: 'billing',
+    subjectTemplate: '[NEXO ONE ASIA] Thông báo chứng từ đơn {{referenceCode}}',
+    requiredVariables: ['recipientName', 'referenceCode', 'amountLabel', 'portalUrl'],
+    descriptionVi: 'Thông tin hóa đơn GTGT điện tử (chỉ phát hành khi nhà cung cấp hóa đơn được cấu hình).',
+    defaultEnabled: true,
+    canOptOut: false,
+  },
+  {
+    key: 'refund_notification',
+    labelVi: 'Thông báo xử lý hoàn tiền',
+    category: 'billing',
+    subjectTemplate: '[NEXO ONE ASIA] Cập nhật hoàn tiền đơn {{referenceCode}}',
+    requiredVariables: ['recipientName', 'referenceCode', 'amountLabel', 'summary'],
+    descriptionVi: 'Thông báo trạng thái REFUND_PENDING hoặc REFUNDED sau đối soát kế toán.',
+    defaultEnabled: true,
+    canOptOut: false,
+  },
+  {
+    key: 'partner_onboarding',
+    labelVi: 'Hướng dẫn khởi động Đối tác',
+    category: 'partner',
+    subjectTemplate: '[NEXO ONE ASIA] Chào mừng Đối tác {{recipientName}}',
+    requiredVariables: ['recipientName', 'referenceCode', 'portalUrl'],
+    descriptionVi: 'Gửi sau khi hồ sơ đối tác được phê duyệt kèm mã giới thiệu và tài liệu vận hành.',
+    defaultEnabled: true,
+    canOptOut: true,
+  },
+  {
+    key: 'admin_alert',
+    labelVi: 'Cảnh báo quản trị hệ thống',
+    category: 'operations',
+    subjectTemplate: '[NEXO ADMIN ALERT] {{referenceCode}} — {{summary}}',
+    requiredVariables: ['referenceCode', 'summary', 'portalUrl'],
+    descriptionVi: 'Cảnh báo bảo mật, webhook lỗi, yêu cầu hoàn tiền hoặc lỗi hệ thống cho đội quản trị.',
+    defaultEnabled: true,
+    canOptOut: false,
+  },
 ];
 
 export const EMAIL_DNS_REQUIREMENTS: ReadonlyArray<EmailDnsRecord> = [
@@ -307,7 +386,8 @@ export function getEmailTemplateByKey(key: string): EmailTemplateDefinition | un
 
 export function renderEmailTemplate(
   templateKey: EmailTemplateKey,
-  variables: Record<string, string | undefined>
+  variables: Record<string, string | undefined>,
+  locale: EmailLocale = 'vi'
 ): RenderedEmailPreview {
   const def = getEmailTemplateByKey(templateKey);
   if (!def) {
@@ -323,21 +403,39 @@ export function renderEmailTemplate(
     safeEscaped[k] = escapeHtml(clean);
   }
 
+  const isEn = locale === 'en';
   const actionUrl = sanitizeSafeHref(variables.actionUrl || variables.portalUrl);
   const subject = interpolateTemplate(def.subjectTemplate, safePlain);
 
   const lines: string[] = [
-    `Xin chào ${safeEscaped.recipientName || 'Quý khách'},`,
-    def.descriptionVi,
+    isEn
+      ? `Hello ${safeEscaped.recipientName || 'Customer'},`
+      : `Xin chào ${safeEscaped.recipientName || 'Quý khách'},`,
+    escapeHtml(def.descriptionVi),
   ];
-  if (safeEscaped.referenceCode) lines.push(`Mã tham chiếu: <strong>${safeEscaped.referenceCode}</strong>`);
-  if (safeEscaped.serviceName) lines.push(`Dịch vụ: <strong>${safeEscaped.serviceName}</strong>`);
-  if (safeEscaped.amountLabel) lines.push(`Giá trị: <strong>${safeEscaped.amountLabel}</strong>`);
-  if (safeEscaped.dueDate) lines.push(`Hạn gia hạn: <strong>${safeEscaped.dueDate}</strong>`);
+  if (safeEscaped.referenceCode) {
+    lines.push(
+      `${isEn ? 'Reference' : 'Mã tham chiếu'}: <strong>${safeEscaped.referenceCode}</strong>`
+    );
+  }
+  if (safeEscaped.serviceName) {
+    lines.push(`${isEn ? 'Service' : 'Dịch vụ'}: <strong>${safeEscaped.serviceName}</strong>`);
+  }
+  if (safeEscaped.amountLabel) {
+    lines.push(`${isEn ? 'Amount' : 'Giá trị'}: <strong>${safeEscaped.amountLabel}</strong>`);
+  }
+  if (safeEscaped.dueDate) {
+    lines.push(`${isEn ? 'Due date' : 'Hạn gia hạn'}: <strong>${safeEscaped.dueDate}</strong>`);
+  }
   if (safeEscaped.summary) lines.push(safeEscaped.summary);
 
+  const ctaLabel = isEn ? 'Open Management Portal' : 'Mở trung tâm quản lý';
+  const footerText = isEn
+    ? 'NEXO ONE ASIA · https://nexoone.asia · Automated notification email.'
+    : 'NEXO ONE ASIA · https://nexoone.asia · Email tự động, vui lòng không trả lời trực tiếp nếu chưa bật Reply-To.';
+
   const htmlBody = `<!doctype html>
-<html lang="vi">
+<html lang="${isEn ? 'en' : 'vi'}">
 <head><meta charset="UTF-8" /><title>${escapeHtml(subject)}</title></head>
 <body style="margin:0;padding:24px;background:#F7F9FC;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#101828;">
   <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E4E7EC;border-radius:10px;overflow:hidden;">
@@ -349,12 +447,12 @@ export function renderEmailTemplate(
       ${lines.map((l) => `<p style="margin:0 0 10px;">${l}</p>`).join('\n      ')}
       <p style="margin:20px 0 0;">
         <a href="${escapeHtml(actionUrl)}" style="display:inline-block;background:#155EEF;color:#FFFFFF;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:600;font-size:13px;">
-          Mở trung tâm quản lý
+          ${ctaLabel}
         </a>
       </p>
     </div>
     <div style="padding:14px 24px;background:#F7F9FC;border-top:1px solid #E4E7EC;font-size:11px;color:#667085;">
-      NEXO ONE ASIA · https://nexoone.asia · Email tự động, vui lòng không trả lời trực tiếp nếu chưa bật Reply-To.
+      ${footerText}
     </div>
   </div>
 </body>
@@ -364,15 +462,17 @@ export function renderEmailTemplate(
     'NEXO ONE ASIA',
     def.labelVi,
     '',
-    `Xin chào ${safePlain.recipientName || 'Quý khách'},`,
+    isEn
+      ? `Hello ${safePlain.recipientName || 'Customer'},`
+      : `Xin chào ${safePlain.recipientName || 'Quý khách'},`,
     def.descriptionVi,
-    safePlain.referenceCode ? `Mã tham chiếu: ${safePlain.referenceCode}` : '',
-    safePlain.serviceName ? `Dịch vụ: ${safePlain.serviceName}` : '',
-    safePlain.amountLabel ? `Giá trị: ${safePlain.amountLabel}` : '',
-    safePlain.dueDate ? `Hạn gia hạn: ${safePlain.dueDate}` : '',
+    safePlain.referenceCode ? `${isEn ? 'Reference' : 'Mã tham chiếu'}: ${safePlain.referenceCode}` : '',
+    safePlain.serviceName ? `${isEn ? 'Service' : 'Dịch vụ'}: ${safePlain.serviceName}` : '',
+    safePlain.amountLabel ? `${isEn ? 'Amount' : 'Giá trị'}: ${safePlain.amountLabel}` : '',
+    safePlain.dueDate ? `${isEn ? 'Due date' : 'Hạn gia hạn'}: ${safePlain.dueDate}` : '',
     safePlain.summary || '',
     '',
-    `Liên kết: ${actionUrl}`,
+    `${isEn ? 'Link' : 'Liên kết'}: ${actionUrl}`,
   ]
     .filter(Boolean)
     .join('\n');

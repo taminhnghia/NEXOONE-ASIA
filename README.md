@@ -1,6 +1,6 @@
-# NEXO ONE ASIA — V4.0.2 Backend Runtime Recovery
+# NEXO ONE ASIA — V5.0.0 Commercial Production Ready
 
-- **Phiên bản phát hành**: `V4.0.2` (khắc phục sự cố `ERR_REQUIRE_ESM` từ `V4.0.1`)
+- **Phiên bản phát hành**: `V5.0.0` (bảo toàn bản vá `ERR_REQUIRE_ESM` từ `V4.0.2`)
 - **Kho mã nguồn**: `https://github.com/taminhnghia/NEXOONE-ASIA`
 - **Môi trường Vercel**: `https://nexoone-asia.vercel.app`
 - **Tên miền chính thức**: `https://nexoone.asia` (redirect 308 từ `www.nexoone.asia`)
@@ -13,20 +13,35 @@
 - `PAYMENT_ENABLED=false`, `LIVE_PAYMENT_ENABLED=false`, `PAYMENT_SANDBOX_ENABLED=false`, `AUTO_REFUND_ENABLED=false`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`
 - Khóa cứng **7 cổng ra mắt** (`G16`, `G17`, `G18`, `EMAIL`, `LEGAL_TAX`, `SECURITY`, `OWNER`).
 
+## Nâng cấp chính V5.0.0
+- **Email Center**: 18 mẫu giao dịch song ngữ VI/EN (`escapeHtml`, idempotency 24h TTL, read-only probe).
+- **Order Lifecycle 360**: Máy trạng thái chuẩn 11 trạng thái (`server/lib/orderLifecycle.ts`).
+- **Monitoring & Distributed Rate-Limit**: Hook pure-Node tùy chọn cho Sentry & Upstash Redis (`server/lib/monitoring.ts`).
+- **Production Configuration Center**: 15 thẻ kiểm định tại `/admin/production-readiness` (không bao giờ báo `VERIFIED` chỉ dựa vào sự tồn tại env var).
+
 ## Kiểm thử & Kiểm tra Runtime
 ```bash
-npm install
+bun install                 # đồng bộ bun.lock cho CI --frozen-lockfile
 npm run lint
 npm run smoke:runtime
 npm run test:run
 npm run build
 ```
 
-## Tài liệu V4.0.2
+## Tài liệu V5.0.0
+- [docs/PRODUCTION_SETUP_V500.md](docs/PRODUCTION_SETUP_V500.md)
+- [docs/COMMERCIAL_ACCEPTANCE_V500.md](docs/COMMERCIAL_ACCEPTANCE_V500.md)
+- [docs/SECURITY_AUDIT_V500.md](docs/SECURITY_AUDIT_V500.md)
+- [docs/EMAIL_SETUP_GUIDE_VI.md](docs/EMAIL_SETUP_GUIDE_VI.md)
+- [docs/PAYOS_SETUP_GUIDE_VI.md](docs/PAYOS_SETUP_GUIDE_VI.md)
+- [docs/OPERATIONAL_RUNBOOK_VI.md](docs/OPERATIONAL_RUNBOOK_VI.md)
+- [docs/ROLLBACK_PLAN_V500.md](docs/ROLLBACK_PLAN_V500.md)
+- [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
+- [docs/INTEGRATION_STATUS.md](docs/INTEGRATION_STATUS.md)
+- [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md)
+- [docs/OWNER_ACTION_CHECKLIST.md](docs/OWNER_ACTION_CHECKLIST.md)
+- [docs/COMMERCIAL_LAUNCH_CHECKLIST.md](docs/COMMERCIAL_LAUNCH_CHECKLIST.md)
 - [docs/INCIDENT_REPORT_V402.md](docs/INCIDENT_REPORT_V402.md)
 - [docs/ESM_CJS_COMPATIBILITY_REPORT.md](docs/ESM_CJS_COMPATIBILITY_REPORT.md)
 - [docs/PRODUCTION_RUNTIME_VERIFICATION.md](docs/PRODUCTION_RUNTIME_VERIFICATION.md)
-- [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
-- [docs/INTEGRATION_STATUS.md](docs/INTEGRATION_STATUS.md)
-- [docs/OWNER_ACTION_CHECKLIST.md](docs/OWNER_ACTION_CHECKLIST.md)
-- [docs/COMMERCIAL_LAUNCH_CHECKLIST.md](docs/COMMERCIAL_LAUNCH_CHECKLIST.md)
+

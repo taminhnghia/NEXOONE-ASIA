@@ -1,7 +1,7 @@
 {
   "name": "nexo-one-asia",
   "private": true,
-  "version": "4.0.2",
+  "version": "5.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"

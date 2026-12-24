@@ -57,14 +57,14 @@ describe('Super Mega Prompt 25 (V4.0.1) — Production Acceptance & Launch Contr
   });
 
   it('synchronizes version V4.0.1, Node >=22 engine, www redirect, noindex, and 12 API budget', () => {
-    expect(CLIENT_ENV.version).toBe('V4.0.2');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V4.0.2');
-    expect(getPublicRuntimeConfig().version).toBe('V4.0.2');
+    expect(CLIENT_ENV.version).toBe('V5.0.0');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V5.0.0');
+    expect(getPublicRuntimeConfig().version).toBe('V5.0.0');
 
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
     ) as { version: string; engines?: { node?: string }; devDependencies?: Record<string, string> };
-    expect(pkg.version).toBe('4.0.2');
+    expect(pkg.version).toBe('5.0.0');
     expect(pkg.engines?.node).toBe('>=22.0.0');
     expect(pkg.devDependencies?.esbuild).toMatch(/^\^0\.2[78]\./);
 
@@ -103,7 +103,7 @@ describe('Super Mega Prompt 25 (V4.0.1) — Production Acceptance & Launch Contr
     process.env.FACEBOOK_CLIENT_SECRET = fakeFbSecret;
 
     const summary = buildProductionReadinessSummary();
-    expect(summary.counts.total).toBe(12);
+    expect(summary.counts.total).toBe(15);
     expect(summary.integrations.map((i) => i.id)).toEqual([
       'vercel',
       'firebase_admin',
@@ -117,6 +117,9 @@ describe('Super Mega Prompt 25 (V4.0.1) — Production Acceptance & Launch Contr
       'einvoice',
       'domain_registrar',
       'facebook_oauth',
+      'webhook',
+      'backup_recovery',
+      'legal_commercial',
     ]);
 
     for (const item of summary.integrations) {

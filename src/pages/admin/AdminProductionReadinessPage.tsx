@@ -374,7 +374,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             Trung tâm Sẵn sàng &amp; Kiểm soát Ra mắt NEXO ONE ASIA
           </h1>
           <p className="text-sm text-[#667085] dark:text-slate-400 mt-1 max-w-3xl">
-            Quản lý 12 tích hợp sản xuất, danh sách biến môi trường còn thiếu (chỉ hiện tên biến), hướng dẫn cấu hình tiếng Việt, kiểm tra kết nối không ghi dữ liệu và khóa an toàn 7 cổng thương mại.
+            Quản lý 15 hạng mục sẵn sàng sản xuất, biến môi trường còn thiếu (chỉ hiện tên biến), hướng dẫn tiếng Việt, kiểm tra kết nối không ghi dữ liệu và khóa an toàn 7 cổng thương mại. Không báo VERIFIED chỉ vì đã tồn tại biến môi trường.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -461,16 +461,16 @@ export const AdminProductionReadinessPage: React.FC = () => {
         <div className="p-4 rounded-lg border border-[#E4E7EC] dark:border-slate-800 bg-white dark:bg-[#0F172A]">
           <p className="text-[11px] font-medium text-[#667085]">Thẻ tích hợp blocking</p>
           <p className="text-lg font-bold font-mono text-[#D97706] mt-1">
-            {readiness ? `${readiness.counts.commercialBlockers} / ${readiness.counts.total}` : '— / 12'}
+            {readiness ? `${readiness.counts.commercialBlockers} / ${readiness.counts.total}` : '— / 15'}
           </p>
           <p className="text-[11px] text-[#667085] mt-1 inline-flex items-center gap-1">
             <AlertTriangle className="w-3 h-3 text-[#D97706]" /> Cần hành động chủ sở hữu
           </p>
         </div>
         <div className="p-4 rounded-lg border border-[#E4E7EC] dark:border-slate-800 bg-white dark:bg-[#0F172A]">
-          <p className="text-[11px] font-medium text-[#667085]">Mẫu Email Giao dịch</p>
+          <p className="text-[11px] font-medium text-[#667085]">Mẫu Email Giao dịch (VI/EN)</p>
           <p className="text-lg font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {emailMeta ? emailMeta.count : 11} templates
+            {emailMeta ? emailMeta.count : 18} templates
           </p>
           <p className="text-[11px] text-[#667085] mt-1 inline-flex items-center gap-1">
             <Mail className="w-3 h-3" /> {emailMeta?.configured ? emailMeta.provider : 'resend (not_configured)'}
@@ -481,7 +481,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[#E4E7EC] dark:border-slate-800">
         {[
-          { key: 'integrations', label: `12 Tích hợp Sản xuất (${readiness?.counts.total ?? 12})` },
+          { key: 'integrations', label: `Hạng mục Sẵn sàng (${readiness?.counts.total ?? 15})` },
           { key: 'email', label: 'Email Center & DNS (SPF/DKIM/DMARC)' },
           { key: 'gates', label: 'Kiểm soát Ra mắt (7 Cổng) & Khóa Thanh toán' },
         ].map((tab) => (
