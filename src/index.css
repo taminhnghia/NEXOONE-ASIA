@@ -1,0 +1,328 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Be Vietnam Pro", "Noto Sans SC", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-nexo-navy: #081B33;
+  --color-nexo-blue: #155EEF;
+  --color-nexo-blue-secondary: #2970FF;
+  --color-nexo-teal: #00B8A9;
+  --color-nexo-bg: #F7F9FC;
+  --color-nexo-blue-light: #EFF5FF;
+  --color-nexo-heading: #101828;
+  --color-nexo-body: #344054;
+  --color-nexo-muted: #667085;
+  --color-nexo-border: #E4E7EC;
+  --color-nexo-success: #16A34A;
+  --color-nexo-warning: #F59E0B;
+  --color-nexo-error: #DC2626;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+}
+
+body {
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth enterprise motion & lazy-loading primitives (GPU-only transform/opacity) */
+@keyframes nexo-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nexo-mega-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nexo-drawer-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nexo-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nexo-mesh-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2.5%, -1.5%, 0) scale(1.04);
+  }
+}
+
+@keyframes nexo-float-y {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes nexo-bar-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes nexo-marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes nexo-progress-slide {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.35);
+  }
+  50% {
+    transform: translate3d(10%, 0, 0) scaleX(0.65);
+  }
+  100% {
+    transform: translate3d(120%, 0, 0) scaleX(0.35);
+  }
+}
+
+@keyframes nexo-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.nexo-page-enter {
+  animation: nexo-fade-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nexo-mega-enter {
+  animation: nexo-mega-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
+.nexo-drawer-enter {
+  animation: nexo-drawer-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nexo-backdrop-enter {
+  animation: nexo-backdrop-in 0.2s ease both;
+}
+
+.nexo-accordion-enter {
+  animation: nexo-fade-up 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nexo-hero-stagger > * {
+  animation: nexo-fade-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.nexo-hero-stagger > *:nth-child(2) {
+  animation-delay: 0.05s;
+}
+.nexo-hero-stagger > *:nth-child(3) {
+  animation-delay: 0.1s;
+}
+.nexo-hero-stagger > *:nth-child(4) {
+  animation-delay: 0.15s;
+}
+.nexo-hero-stagger > *:nth-child(5) {
+  animation-delay: 0.2s;
+}
+
+.nexo-hero-surface {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+.nexo-hero-surface::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(21, 94, 239, 0.09) 0%, rgba(21, 94, 239, 0) 42%),
+    radial-gradient(circle at 82% 28%, rgba(0, 184, 169, 0.1) 0%, rgba(0, 184, 169, 0) 38%),
+    radial-gradient(circle at 60% 88%, rgba(41, 112, 255, 0.06) 0%, rgba(41, 112, 255, 0) 40%);
+  animation: nexo-mesh-drift 16s ease-in-out infinite;
+  will-change: transform;
+}
+.nexo-hero-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(8, 27, 51, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(8, 27, 51, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 88%);
+}
+
+.nexo-nav-link {
+  position: relative;
+}
+.nexo-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.625rem;
+  right: 0.625rem;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #155EEF 0%, #00B8A9 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nexo-nav-link:hover::after,
+.nexo-nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+.nexo-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+.nexo-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: nexo-marquee-scroll 34s linear infinite;
+  will-change: transform;
+}
+.nexo-marquee:hover .nexo-marquee-track {
+  animation-play-state: paused;
+}
+
+.nexo-float-soft {
+  animation: nexo-float-y 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.nexo-bar-grow {
+  transform-origin: left center;
+  animation: nexo-bar-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nexo-reveal {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+  transition: opacity 0.38s cubic-bezier(0.16, 1, 0.3, 1), transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.nexo-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.nexo-card-lift {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background-color 0.2s ease;
+}
+.nexo-card-lift:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 12px 26px -14px rgba(8, 27, 51, 0.16);
+}
+
+.nexo-progress-bar {
+  animation: nexo-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform-origin: left center;
+}
+
+.nexo-skeleton {
+  background: linear-gradient(90deg, #eef2f6 25%, #f8fafc 50%, #eef2f6 75%);
+  background-size: 200% 100%;
+  animation: nexo-shimmer 1.35s ease-in-out infinite;
+}
+
+:where(.dark) .nexo-skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .nexo-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .nexo-hero-surface::before,
+  .nexo-float-soft,
+  .nexo-marquee-track {
+    animation: none !important;
+  }
+}
+
+/* Print layout for A4 documents */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #101828 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .a4-document {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}

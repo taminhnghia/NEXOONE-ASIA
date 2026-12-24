@@ -1,0 +1,67 @@
+name: NEXO ONE CI (Free Tier)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_ENV: production
+      BUSINESS_MODE: precommercial
+      PAYMENT_ENABLED: "false"
+      LIVE_PAYMENT_ENABLED: "false"
+      PAYMENT_SANDBOX_ENABLED: "false"
+      AUTO_REFUND_ENABLED: "false"
+      REAL_PAYOUT_ENABLED: "false"
+      AUTO_SETTLEMENT_ENABLED: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun (matches committed bun.lock)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Setup Node.js 22 (for Firebase CLI & Node tooling)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 21 (for Firestore Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Install dependencies (frozen bun.lock)
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Unit & behavioral tests
+        run: bun run test:run
+
+      - name: Production build
+        run: bun run build
+
+      - name: Verify clean public assets & Vercel API budget
+        run: |
+          test ! -e public/assets/aistudio
+          test ! -e dist/assets/aistudio
+          test "$(find api -type f \( -name '*.ts' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) | wc -l)" -le 12
+
+      - name: Firestore Emulator rules tests (isolated, no production secrets)
+        env:
+          REQUIRE_FIRESTORE_EMULATOR: "1"
+        run: npx --yes firebase-tools@15.39.0 emulators:exec --only firestore --project demo-nexo-one-rules "./node_modules/.bin/vitest run tests/firestore.rules.test.ts"

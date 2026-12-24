@@ -1,0 +1,824 @@
+rules_version = '2';
+
+// DRAFT FIRESTORE RULES — V1.1 REAL BUSINESS OPERATIONS
+// Do NOT deploy over a live database containing real data without emulator/staging verification first.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Default-deny catch-all baseline
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Shared helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSuperAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email in [
+          'taminhnghia.com@gmail.com',
+          'unicoffee.vn@gmail.com'
+        ];
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string && (
+        url == '' ||
+        (url.size() <= 1000 && url.matches('^https://.*'))
+      );
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 254 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity validators
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'provider',
+          'role', 'phone', 'companyName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'provider',
+          'role', 'phone', 'companyName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isValidPhotoUrl(data.photoURL) &&
+        data.provider in ['google', 'facebook', 'password'] &&
+        data.role in ['member', 'admin'] &&
+        data.phone is string && data.phone.size() <= 32 &&
+        data.companyName is string && data.companyName.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['code', 'fullName', 'email', 'phone', 'subject', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'fullName', 'email', 'phone', 'companyName', 'subject', 'message', 'status', 'createdAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        isValidEmail(data.email) &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 200 &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160)) &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 3000)) &&
+        data.status in ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuote(data) {
+      return data.keys().hasAll(['code', 'ownerUid', 'title', 'customerEmail', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'ownerUid', 'title', 'customerEmail', 'status', 'totalAmount', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        isValidId(data.ownerUid) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 240 &&
+        isValidEmail(data.customerEmail) &&
+        data.status in ['requested', 'sent', 'approved', 'rejected', 'expired', 'converted'] &&
+        (!('totalAmount' in data) || (data.totalAmount is number && data.totalAmount >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['code', 'ownerUid', 'orderStatus', 'paymentStatus', 'totalFirstPayment', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'ownerUid', 'orderStatus', 'paymentStatus', 'totalFirstPayment', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        isValidId(data.ownerUid) &&
+        data.orderStatus in ['pending_review', 'confirmed', 'in_progress', 'completed', 'cancelled'] &&
+        data.paymentStatus in ['unpaid', 'pending', 'paid', 'refunded'] &&
+        data.totalFirstPayment is number && data.totalFirstPayment >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll(['code', 'ownerUid', 'subject', 'status', 'priority', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'ownerUid', 'subject', 'description', 'status', 'priority', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        isValidId(data.ownerUid) &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 200 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
+        data.status in ['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'] &&
+        data.priority in ['low', 'medium', 'high', 'urgent'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrg(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'name', 'taxCode', 'email', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        (!('taxCode' in data) || (data.taxCode is string && data.taxCode.size() <= 40)) &&
+        isValidEmail(data.email) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'action', 'entityType', 'entityId', 'detail', 'createdAt']) &&
+        isValidId(data.actorUid) &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 120 &&
+        (!('entityType' in data) || (data.entityType is string && data.entityType.size() <= 64)) &&
+        (!('entityId' in data) || (data.entityId is string && data.entityId.size() <= 128)) &&
+        (!('detail' in data) || (data.detail is string && data.detail.size() <= 1000)) &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Users (PII strictly owner or admin; role immutable by client)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidMember(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'member' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) && isValidMember(incoming()) && (
+        (
+          isOwner(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'phone', 'companyName', 'updatedAt']) &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().provider == existing().provider &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
+        ) ||
+        (
+          isSuperAdmin() &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().provider == existing().provider &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
+        )
+      );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+    }
+
+    // 5. Admin markers
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isSuperAdmin() &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['role', 'grantedAt']) &&
+        incoming().keys().hasOnly(['role', 'grantedAt']) &&
+        incoming().role in ['admin', 'super_admin', 'system_admin'] &&
+        incoming().grantedAt == request.time;
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    // 6. Organizations & memberships (tenant-isolated)
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(orgId) && isVerifiedUser() && isValidOrg(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orgId) && isValidOrg(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'taxCode', 'email', 'updatedAt']) &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isValidId(orgId) && isSuperAdmin();
+    }
+
+    match /organizationMembers/{memberId} {
+      allow get: if isValidId(memberId) && (isAdmin() || (isSignedIn() && existing().uid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 7. Public Approved Catalog (read-only for clients; writes strictly Admin)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || existing().status in ['active', 'published']);
+      allow list: if isAdmin() || resource.data.status in ['active', 'published'];
+      allow create, update, delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /priceLists/{priceId} {
+      allow get: if isValidId(priceId) && (isAdmin() || existing().status == 'approved');
+      allow list: if isAdmin() || resource.data.status == 'approved';
+      allow create, update, delete: if isValidId(priceId) && isAdmin();
+    }
+
+    match /coupons/{couponCode} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 8. CRM: Customers, Leads, Opportunities (admin/staff only)
+    match /customers/{customerId} {
+      allow get, list, create, update: if isValidId(customerId) && isAdmin();
+      allow delete: if isValidId(customerId) && isSuperAdmin();
+    }
+
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) && isVerifiedUser() && isValidLead(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(leadId) && isValidLead(incoming()) && isAdmin();
+      allow delete: if isValidId(leadId) && isSuperAdmin();
+    }
+
+    match /opportunities/{oppId} {
+      allow get, list, create, update: if isValidId(oppId) && isAdmin();
+      allow delete: if isValidId(oppId) && isSuperAdmin();
+    }
+
+    // 9. Quotes (owner or admin)
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(quoteId) && isVerifiedUser() && isValidQuote(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'requested' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(quoteId) && isValidQuote(incoming()) && isAdmin() &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(quoteId) && isSuperAdmin();
+    }
+
+    // 10. Orders & Order Events (client CANNOT set paid/refunded or forge totals)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(orderId) && isVerifiedUser() && isValidOrder(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().orderStatus == 'pending_review' &&
+        incoming().paymentStatus == 'unpaid' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isValidOrder(incoming()) && isAdmin() &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(orderId) && isSuperAdmin();
+    }
+
+    match /orderEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only immutable history
+    }
+
+    // 11. Fulfillment & Subscriptions (owner read, admin/server write)
+    match /customerServices/{serviceId} {
+      allow get: if isValidId(serviceId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update, delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    match /subscriptions/{subId} {
+      allow get: if isValidId(subId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update, delete: if isValidId(subId) && isAdmin();
+    }
+
+    match /workOrders/{woId} {
+      allow get: if isValidId(woId) && (isAdmin() || (isSignedIn() && existing().assigneeUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.assigneeUid == request.auth.uid);
+      allow create, update, delete: if isValidId(woId) && isAdmin();
+    }
+
+    // 12. Support Tickets & Messages (owner or admin)
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(ticketId) && isVerifiedUser() && isValidTicket(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId) && isValidTicket(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().ownerUid == request.auth.uid &&
+          existing().status != 'closed' &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt']) &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isValidId(ticketId) && isSuperAdmin();
+
+      match /messages/{msgId} {
+        allow get, list: if isValidId(msgId) && (
+          isAdmin() || (
+            isSignedIn() &&
+            get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.ownerUid == request.auth.uid
+          )
+        );
+        allow create: if isValidId(msgId) && isVerifiedUser() &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().body is string && incoming().body.size() >= 1 && incoming().body.size() <= 4000 &&
+          incoming().createdAt == request.time &&
+          (
+            isAdmin() ||
+            get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.ownerUid == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // 13. Notifications (recipient or admin)
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (isAdmin() || (isSignedIn() && existing().recipientUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.recipientUid == request.auth.uid);
+      allow update: if isValidId(notifId) && isSignedIn() &&
+        existing().recipientUid == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow create, delete: if false; // Server-only
+    }
+
+    // 14. System Settings & Feature Flags (admin read; super_admin write; zero secrets)
+    match /systemSettings/{settingId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isSuperAdmin() &&
+        incoming().keys().hasAll(['key', 'updatedAt']) &&
+        incoming().key is string && incoming().key.size() <= 64 &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isSuperAdmin();
+    }
+
+    match /featureFlags/{flagKey} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(flagKey) && isSuperAdmin();
+    }
+
+    // 15. V1.5 Suppliers, Bundles, Solution Configs & Renewal Requests
+    match /suppliers/{supplierId} {
+      allow get, list, create, update: if isValidId(supplierId) && isAdmin();
+      allow delete: if isValidId(supplierId) && isSuperAdmin();
+    }
+
+    match /supplierProducts/{spId} {
+      allow get, list, create, update: if isValidId(spId) && isAdmin();
+      allow delete: if isValidId(spId) && isSuperAdmin();
+    }
+
+    match /bundles/{bundleId} {
+      allow get: if isValidId(bundleId) && (isAdmin() || existing().status == 'published');
+      allow list: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isValidId(bundleId) && isAdmin();
+    }
+
+    match /solutionConfigs/{configId} {
+      allow get: if isValidId(configId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(configId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(configId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+    }
+
+    // Renewal requests NEVER allow client to extend subscription expiration directly
+    match /renewalRequests/{reqId} {
+      allow get: if isValidId(reqId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(reqId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'requested' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reqId) && isAdmin();
+      allow delete: if isValidId(reqId) && isSuperAdmin();
+    }
+
+    // 16. Server-internal collections (strictly deny all client access)
+    match /idempotencyKeys/{docId} {
+      allow read, write: if false;
+    }
+
+    match /counters/{docId} {
+      allow read, write: if false;
+    }
+
+    // 17. Audit Logs (append-only for admins; immutable)
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 18. V2.0 Ecosystem, Marketplace, Partner Network, Commission Ledger & Automation
+    // NOTE: DRAFT ONLY — test in Firebase Emulator before deploying over live firestore.rules.
+
+    match /ecosystemProducts/{ecoId} {
+      allow get: if isValidId(ecoId) && (isAdmin() || existing().isPublic == true);
+      allow list: if isAdmin() || resource.data.isPublic == true;
+      allow create, update, delete: if isValidId(ecoId) && isAdmin();
+    }
+
+    match /integrationRegistry/{intId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(intId) && isSuperAdmin();
+    }
+
+    match /marketplaceSellers/{sellerId} {
+      allow get: if isValidId(sellerId) && (isAdmin() || existing().status == 'approved' || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || resource.data.status == 'approved' || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(sellerId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending_review';
+      allow update: if isValidId(sellerId) && isAdmin();
+      allow delete: if isValidId(sellerId) && isSuperAdmin();
+    }
+
+    match /marketplaceListings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        isAdmin() ||
+        existing().listingStatus == 'Published' ||
+        (isSignedIn() && existing().sellerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || resource.data.listingStatus == 'Published' || (isSignedIn() && resource.data.sellerUid == request.auth.uid);
+      allow create: if isValidId(listingId) && isVerifiedUser() &&
+        incoming().sellerUid == request.auth.uid &&
+        incoming().listingStatus in ['Draft', 'Pending Review'];
+      allow update: if isValidId(listingId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().sellerUid == request.auth.uid && incoming().listingStatus in ['Draft', 'Pending Review'])
+      );
+      allow delete: if isValidId(listingId) && isSuperAdmin();
+    }
+
+    match /partnerProfiles/{partnerId} {
+      allow get: if isValidId(partnerId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(partnerId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending_review';
+      allow update: if isValidId(partnerId) && isAdmin();
+      allow delete: if isValidId(partnerId) && isSuperAdmin();
+    }
+
+    match /partnerApplications/{appId} {
+      allow get: if isValidId(appId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(appId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'submitted';
+      allow update: if isValidId(appId) && isAdmin();
+      allow delete: if isValidId(appId) && isSuperAdmin();
+    }
+
+    match /dealRegistrations/{dealId} {
+      allow get: if isValidId(dealId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create: if isValidId(dealId) && isVerifiedUser() &&
+        incoming().partnerOwnerUid == request.auth.uid &&
+        incoming().status == 'submitted';
+      allow update: if isValidId(dealId) && isAdmin();
+      allow delete: if isValidId(dealId) && isSuperAdmin();
+    }
+
+    // Commission rules & financial ledger are strictly server/admin controlled (clients CANNOT forge balances)
+    match /commissionRules/{ruleId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(ruleId) && isSuperAdmin();
+    }
+
+    match /commissionEntries/{entryId} {
+      allow get: if isValidId(entryId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create, update, delete: if false; // Server-only immutable calculation
+    }
+
+    match /partnerLedger/{ledgerId} {
+      allow get: if isValidId(ledgerId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create, update, delete: if false; // Append-only from trusted backend
+    }
+
+    match /settlementStatements/{stmtId} {
+      allow get: if isValidId(stmtId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create, update, delete: if false; // Server-only
+    }
+
+    match /automationRules/{ruleId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(ruleId) && isSuperAdmin();
+    }
+
+    match /automationExecutions/{execId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only execution log
+    }
+
+    // 19. V2.5 AUTOMATION AUDIT, CMS WORKFLOW, MARKETING, CRM SCORING & ONBOARDING (DRAFT)
+    match /automationVersions/{verId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only append-only version history
+    }
+
+    match /automationEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only event queue
+    }
+
+    match /automationFailures/{failId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only dead-letter / failure log
+    }
+
+    match /internalTasks/{taskId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(taskId) && isAdmin();
+      allow update: if isValidId(taskId) && isAdmin();
+      allow delete: if isValidId(taskId) && isSuperAdmin();
+    }
+
+    match /cmsItems/{itemId} {
+      allow get: if isValidId(itemId) && (
+        isAdmin() ||
+        (existing().status == 'PUBLISHED' && existing().visibility == 'public')
+      );
+      allow list: if isAdmin() || (resource.data.status == 'PUBLISHED' && resource.data.visibility == 'public');
+      allow create, update: if isValidId(itemId) && isAdmin();
+      allow delete: if isValidId(itemId) && isSuperAdmin();
+    }
+
+    match /cmsVersions/{verId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server/admin revision audit
+    }
+
+    match /mediaAssets/{assetId} {
+      allow get, list: if isAdmin() || resource.data.visibility == 'public';
+      allow create, update: if isValidId(assetId) && isAdmin();
+      allow delete: if isValidId(assetId) && isSuperAdmin();
+    }
+
+    match /marketingCampaigns/{campId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(campId) && isAdmin();
+      allow delete: if isValidId(campId) && isSuperAdmin();
+    }
+
+    match /leadScores/{scoreId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-computed transparent lead scoring
+    }
+
+    match /onboardingChecklists/{listId} {
+      allow get: if isValidId(listId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update: if isValidId(listId) && isAdmin();
+      allow delete: if isValidId(listId) && isSuperAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // 20. V3.0 ORGANIZATION & PARTNER MEMBERSHIPS (Server-managed)
+    // ---------------------------------------------------------
+    match /organizationMemberships/{membershipId} {
+      allow get: if isValidId(membershipId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    match /partnerMemberships/{membershipId} {
+      allow get: if isValidId(membershipId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // 21. V3.9.5 UNIFIED PAYMENT, FINANCE & RECONCILIATION (DRAFT)
+    // All financial mutations are STRICTLY server-controlled.
+    // Do NOT deploy over live firestore.rules without owner approval.
+    // ---------------------------------------------------------
+    match /paymentProviders/{providerId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only configuration (no merchant secrets)
+    }
+
+    match /merchantAccounts/{merchantId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /paymentIntents/{intentId} {
+      allow get: if isValidId(intentId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false; // Server-only canonical pricing & state machine
+    }
+
+    match /paymentTransactions/{txId} {
+      allow get: if isValidId(txId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /paymentEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Immutable server-only events
+    }
+
+    match /paymentAllocations/{allocId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /billingDocuments/{docId} {
+      allow get: if isValidId(docId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /billingSchedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /receivables/{receivableId} {
+      allow get: if isValidId(receivableId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /creditPolicies/{policyId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /refundRequests/{refundId} {
+      allow get: if isValidId(refundId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().requestedByUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.requestedByUid == request.auth.uid);
+      allow create, update, delete: if false; // Maker-checker server workflow only
+    }
+
+    match /reconciliationBatches/{batchId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /reconciliationItems/{itemId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /financialJournalEntries/{journalId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Append-only balanced server subledger
+    }
+
+    match /financialAuditLogs/{auditId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Immutable server audit trail
+    }
+
+    // ---------------------------------------------------------
+    // 22. V3.9.6 PAYMENT INTEGRITY & RECOVERY COLLECTIONS (DRAFT)
+    // Strictly server-only; never writable directly by browser clients.
+    // ---------------------------------------------------------
+    match /providerOrderCodes/{mappingId} {
+      allow read, write: if false;
+    }
+
+    match /billingObligations/{obligationId} {
+      allow get: if isValidId(obligationId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /bankStatementTransactions/{txHash} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /refundEvidence/{evidenceId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /financeSummaries/{summaryId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /ecosystemApps/{appId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /ecosystemConsents/{consentId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // 23. V3.9.7 FINANCIAL INTEGRITY & PILOT ACCEPTANCE (DRAFT)
+    // Deny-by-default; strictly server-controlled via Admin SDK.
+    // Do NOT auto-deploy over live firestore.rules.
+    // ---------------------------------------------------------
+    match /obligationReservations/{reservationId} {
+      allow read, write: if false;
+    }
+
+    match /providerVerifications/{verificationId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /refundTransactions/{refundTxId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /reconciliationRecords/{recordId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /pilotParticipants/{participantId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}
