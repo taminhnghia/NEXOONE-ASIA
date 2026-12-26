@@ -87,6 +87,7 @@ export const AdminOperationsCenterPage: React.FC = () => {
   const [schedulerSummary, setSchedulerSummary] = useState<{ jobCount: number; lastStatus: string; cronConfigured: boolean } | null>(null);
   const [approvalPending, setApprovalPending] = useState<number>(7);
   const [alertsCount, setAlertsCount] = useState<number>(0);
+  const [lastRefreshedAt, setLastRefreshedAt] = useState<string | null>(null);
 
   const loadSnapshot = useCallback(async () => {
     setLoading(true);
@@ -96,6 +97,7 @@ export const AdminOperationsCenterPage: React.FC = () => {
       if (hRes.ok) {
         setHealth((await hRes.json()) as HealthSnapshot);
       }
+      setLastRefreshedAt(new Date().toISOString());
 
       if (firebaseUser) {
         const token = await firebaseUser.getIdToken();
@@ -197,7 +199,7 @@ export const AdminOperationsCenterPage: React.FC = () => {
       id: 'app_version',
       title: 'Phiên bản ứng dụng',
       value: health?.version || CLIENT_ENV.version,
-      subtitle: 'Chuẩn V6.1.0 Acceptance',
+      subtitle: 'Chuẩn V6.2.0 Hardening',
       to: '/admin/system',
       icon: Layers,
       tone: 'info',
@@ -351,6 +353,7 @@ export const AdminOperationsCenterPage: React.FC = () => {
           </h1>
           <p className="text-xs text-[#667085] dark:text-slate-400 mt-1 max-w-2xl">
             Tổng quan thời gian thực từ API/DB được phân quyền. Hiển thị 0 hoặc trạng thái trống khi chưa có giao dịch thực — không tự tạo dữ liệu tài chính hay vận hành giả.
+            {lastRefreshedAt ? ` · Cập nhật: ${new Date(lastRefreshedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

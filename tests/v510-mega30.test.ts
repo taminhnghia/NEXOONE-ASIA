@@ -66,7 +66,7 @@ function signSvix(secret: string, svixId: string, svixTimestamp: string, rawBody
   return `v1,${sig}`;
 }
 
-describe('Super Mega Prompt 30 Final (V6.1.0) — Resend Webhook, Scheduler, Monitoring & Readiness 2.0', () => {
+describe('Super Mega Prompt 30 Final (V6.2.0) — Resend Webhook, Scheduler, Monitoring & Readiness 2.0', () => {
   const envSnapshot = { ...process.env };
 
   beforeEach(() => {
@@ -85,17 +85,17 @@ describe('Super Mega Prompt 30 Final (V6.1.0) — Resend Webhook, Scheduler, Mon
     clearSchedulerStateForTest();
   });
 
-  it('synchronizes V6.1.0, mail.nexoone.asia, Vercel Cron, Bun audit in CI, and <= 12 API files', () => {
-    expect(CLIENT_ENV.version).toBe('V6.1.0');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.1.0');
-    expect(getPublicRuntimeConfig().version).toBe('V6.1.0');
+  it('synchronizes V6.2.0, mail.nexoone.asia, Vercel Cron, Bun audit in CI, and <= 12 API files', () => {
+    expect(CLIENT_ENV.version).toBe('V6.2.0');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.2.0');
+    expect(getPublicRuntimeConfig().version).toBe('V6.2.0');
     expect(VERIFIED_RESEND_DOMAIN).toBe('mail.nexoone.asia');
 
     const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
       version: string;
       dependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe('6.1.0');
+    expect(pkg.version).toBe('6.2.0');
     expect(pkg.dependencies['firebase-admin']).toBe('13.10.0');
 
     const vercel = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8')) as {

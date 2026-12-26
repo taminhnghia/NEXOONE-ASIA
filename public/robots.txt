@@ -1,4 +1,4 @@
-# NEXO ONE ASIA V6.1.0 — Pre-Commercial Mode
+# NEXO ONE ASIA V6.2.0 — Pre-Commercial Mode
 # Public indexing remains strictly blocked until explicit Owner Commercial Approval.
 User-agent: *
 Disallow: /

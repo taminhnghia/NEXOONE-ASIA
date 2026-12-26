@@ -95,6 +95,7 @@ const StatusPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'
 const SupportCenterPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'SupportCenterPage');
 const ToolDetailPage = lazyNamed(() => import('./pages/public/ToolsPages'), 'ToolDetailPage');
 const ToolsCenterPage = lazyNamed(() => import('./pages/public/ToolsPages'), 'ToolsCenterPage');
+const LegalPoliciesPage = lazyNamed(() => import('./pages/public/LegalPoliciesPage'), 'LegalPoliciesPage');
 
 // Customer Portal (lazy-loaded)
 const CustomerAssetsPage = lazyNamed(() => import('./pages/customer/CustomerPortalPages'), 'CustomerAssetsPage');
@@ -494,6 +495,11 @@ export function App() {
               }
             />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/legal" element={<LegalPoliciesPage kind="legal" />} />
+            <Route path="/terms" element={<LegalPoliciesPage kind="terms" />} />
+            <Route path="/privacy" element={<LegalPoliciesPage kind="privacy" />} />
+            <Route path="/refund-policy" element={<LegalPoliciesPage kind="refund" />} />
+            <Route path="/sla" element={<LegalPoliciesPage kind="sla" />} />
             <Route path="/support" element={<SupportCenterPage />} />
             <Route path="/knowledge-base" element={<KnowledgeBasePage />} />
             <Route path="/status" element={<StatusPage />} />

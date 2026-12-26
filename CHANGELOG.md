@@ -1,5 +1,31 @@
 # CHANGELOG — NEXO ONE ASIA
 
+## [V6.2.0] — Final Production Hardening & Go-Live Accelerator
+
+### Added
+- **TS/TSX Static Quality & Security Linter** (`scripts/lint-ts-security.mjs`): Integrated into `npm run lint` (`eslint . && node scripts/lint-ts-security.mjs`) and `.github/workflows/ci.yml` (`bun run lint`). Scans 172 `.ts`/`.tsx` files across `src/`, `server/`, `api/` across 8 security/quality rules and enforces `api/` <= `12`.
+- **Isolated PayOS Sandbox Fixtures** (`server/services/payosSandboxFixtures.ts`): Deterministic `ISOLATED_TEST_FIXTURE` scenarios for valid, duplicate, mismatch, delayed, expired, cancelled, and refund webhooks plus HMAC-SHA256 signing & timing-safe verification. Zero live transactions.
+- **Canonical Service Fulfillment Matrix** (`src/data/fulfillmentPolicy.ts`): Explicitly separates live lookup (`AUTOMATED_LIVE`) from `MANUAL_REQUIRED` / `PROVIDER_PENDING` provisioning across 7 categories.
+- **Bilingual Legal Policy Draft Pages** (`src/pages/public/LegalPoliciesPage.tsx`): Wired `/legal`, `/terms`, `/privacy`, `/refund-policy`, and `/sla` in `src/App.tsx` (previously 404). Explicitly labeled *Pending Professional Review / Chờ rà soát chuyên môn*.
+- **V6.2.0 Test Suite** (`tests/v620-final.test.ts`): 5 tests covering version sync, safety locks, 7 PayOS scenarios, fulfillment matrix honesty, legal routes, and CI lint enforcement.
+
+### Changed
+- `AdminOperationsCenterPage.tsx`: Updated subtitle to `Chuẩn V6.2.0 Hardening` and added live `lastRefreshedAt` ICT timestamp display.
+- `AdminSystemSetupPage.tsx`: Clarified separation between Vercel `Production`, `Preview`, and `Development` env scopes.
+- `.github/workflows/ci.yml`: Added `bun run lint` step before `bun run typecheck`.
+- Synchronized `V6.2.0` / `6.2.0` across `package.json`, `src/`, `server/`, `public/robots.txt`, and `tests/*.test.ts` (30 files).
+
+### Verification
+- `npm run lint`: PASS (`172 TS/TSX files scanned, 8 rules, api=12/12`)
+- `npm run typecheck`: PASS
+- `npm run build`: PASS (`dist/sw.js` with 3 `NetworkOnly` rules, clean assets)
+- `npm run smoke:runtime` (+ standard Node & `tsx`): PASS
+- `npm run test:run`: **`31 passed | 1 skipped (32)`** · **`347 passed | 13 skipped (360)`** (13 Firestore Emulator tests skipped locally due to missing Java; run in Java 21 GitHub Actions CI)
+- `bun audit --audit-level=high`: PASS (`0 critical`, `0 high`; `4 moderate` transitive advisories documented)
+- Preserved `api/` = **`12/12`**, `BUSINESS_MODE=precommercial`, 6/6 payment flags `false`, `noindex, nofollow`, `robots.txt` `Disallow: /`, `firebase-admin@13.10.0`.
+
+---
+
 ## [V6.1.0] — Ultra Prompt 34 (Commercial Acceptance & One-Time Setup)
 
 ### Added

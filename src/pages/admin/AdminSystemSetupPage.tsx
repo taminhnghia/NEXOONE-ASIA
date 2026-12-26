@@ -40,7 +40,7 @@ const SETUP_SECTIONS: ReadonlyArray<SetupSectionDef> = [
     stepsVi: [
       'Xác nhận Node.js Version = 22.x trong Vercel Project Settings.',
       'Giữ BUSINESS_MODE=precommercial cho tới khi hoàn tất 7 cổng nghiệm thu.',
-      'Kiểm tra /api/health trả HTTP 200 và version đúng V6.1.0.',
+      'Kiểm tra /api/health trả HTTP 200 và version đúng V6.2.0.',
     ],
     defaultStatus: 'CONFIGURED',
   },
@@ -99,7 +99,7 @@ const SETUP_SECTIONS: ReadonlyArray<SetupSectionDef> = [
     stepsVi: [
       'Sao lưu bộ rules đang chạy trên production trước khi deploy.',
       'Chạy npm run test:rules trên CI có Java để kiểm chứng 13 bài Emulator.',
-      'Duyệt và deploy thủ công bản firestore.rules V6.1.0.',
+      'Duyệt và deploy thủ công bản firestore.rules V6.2.0.',
     ],
     defaultStatus: 'PENDING_OWNER',
   },
@@ -422,7 +422,7 @@ export const AdminSystemSetupPage: React.FC = () => {
       <div className="p-3.5 rounded-md border border-[#E4E7EC] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 text-xs text-[#475467] dark:text-slate-300 flex items-start gap-2.5">
         <Lock className="w-4 h-4 text-[#155EEF] shrink-0 mt-0.5" />
         <p>
-          Mọi biến bí mật hạ tầng được quản lý trực tiếp trên Vercel / Firebase / PayOS / Resend. Giao diện này chỉ kiểm tra tên biến còn thiếu và gọi kiểm tra an toàn (read-only).
+          Mọi biến bí mật hạ tầng được quản lý trực tiếp trên Vercel (tách biệt Production / Preview / Development), Firebase, PayOS và Resend. Giao diện này chỉ kiểm tra tên biến còn thiếu và gọi kiểm tra an toàn (read-only).
         </p>
       </div>
 

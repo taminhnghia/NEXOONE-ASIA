@@ -1,7 +1,7 @@
 {
   "name": "nexo-one-asia",
   "private": true,
-  "version": "6.1.0",
+  "version": "6.2.0",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
@@ -12,7 +12,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/lint-ts-security.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",

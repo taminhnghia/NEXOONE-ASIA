@@ -49,6 +49,9 @@ jobs:
       - name: Dependency security audit (canonical Bun lockfile)
         run: bun audit --audit-level=high
 
+      - name: Lint (ESLint + TS/TSX security & API budget check)
+        run: bun run lint
+
       - name: Typecheck
         run: bun run typecheck
 

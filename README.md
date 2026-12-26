@@ -1,25 +1,22 @@
-# NEXO ONE ASIA — V6.1.0
+# NEXO ONE ASIA — V6.2.0
 
 Nền tảng Công nghệ, Hạ tầng số, ERP & Digital Business Superstore cho doanh nghiệp (chuẩn TIM Technology Standard: **CODE FIRST → SERVICES LAST → ONE-TIME SETUP → GO LIVE**).
 
 - **Official Domain:** `https://nexoone.asia`
 - **Vercel Fallback:** `https://nexoone-asia.vercel.app`
 - **Repository:** `https://github.com/taminhnghia/NEXOONE-ASIA`
-- **Baseline:** `V6.0.0` (commit `af1e7e55d3f8c3c1433bd9a3feadd0c2ccd2f5f8`, CI Run #13: SUCCESS)
-- **Current Version:** `V6.1.0` (`package.json`: `6.1.0`)
-- **Current Target Status:** **`READY FOR OWNER ACCEPTANCE`** (Pre-Commercial Safety Lock **ACTIVE**)
+- **Baseline:** `V6.1.0`
+- **Current Version:** `V6.2.0` (`package.json`: `6.2.0`)
+- **Current Status:** **`READY FOR OWNER ACCEPTANCE`** (Pre-Commercial Safety Lock **ACTIVE** — NOT `COMMERCIAL_ACTIVE`)
 
-## Key Additions in V6.1.0 (Ultra Prompt 34)
+## Key Additions in V6.2.0 (Final Production Hardening & Go-Live Accelerator)
 
-- **Owner Operations Center (`/admin/operations-center` — TRUNG TÂM ĐIỀU HÀNH)**: 17 real-data clickable cards linked directly to authorized modules, displaying `0` / empty states when no records exist.
-- **One-Time Service Setup Wizard (`/admin/system-setup` — THIẾT LẬP HỆ THỐNG)**: Consolidated 15-section wizard (`01. Vercel` → `15. Commercial Launch`) with live read-only safe tests, missing env var names only, zero secret exposure.
-- **Payment Reconciliation (`/admin/finance/reconciliation`)**: `Asia/Ho_Chi_Minh` date filters (`Today` → `Custom`), VND formatting, exception detection, and CSV export.
-- **Separated Order / Payment / Service State Machines (`server/lib/orderLifecycle.ts`)**: Backward-compatible transition validators + legacy mapper.
-- **Owner Custom-Claims Migration Script (`scripts/migrate-owner-custom-claims.mjs`)**: Safe `--dry-run` default (`npm run claims:dry-run`), double opt-in required for `--apply --confirm-production`.
-- **Automation Renewal Intervals & Dry-Run (`server/services/automationScheduler.ts`)**: `[30, 15, 7, 3, 1]` days default + `dryRun` preview mode via existing `/api/ops?action=automation_scheduler`.
-- **Commercial Readiness 16 Categories (`/admin/commercial-launch`)**: Independent `VERIFIED | FAILED | PENDING | BLOCKED | OPTIONAL` categories with evidence — no misleading score when mandatory evidence is missing.
-- **PWA Navigation Fallback Hardening (`vite.config.ts`)**: Expanded `navigateFallbackDenylist` for `/api`, `/admin`, `/super-admin`, `/account`, `/partner`, `/workspace`, `/payment`, `/checkout`, `/auth` + 3 `NetworkOnly` runtime rules.
-- **ESLint v10 Separation (`eslint.config.mjs`)**: `npm run lint` runs `eslint .`; `npm run typecheck` runs `tsc --noEmit` separately.
+- **Real TS/TSX Static Quality & Security Linter (`scripts/lint-ts-security.mjs`)**: Runs alongside `eslint .` via `npm run lint` and GitHub Actions CI (`bun run lint`), scanning 172 TS/TSX files across `src/`, `server/`, and `api/` for security anti-patterns and enforcing the strict `api/` ≤ `12` Vercel budget.
+- **Isolated PayOS Sandbox Fixtures (`server/services/payosSandboxFixtures.ts`)**: Deterministic test helper covering 7 reconciliation scenarios (valid, duplicate, amount mismatch, delayed, expired, cancelled, refund) plus HMAC-SHA256 signing & timing-safe verification — tagged `ISOLATED_TEST_FIXTURE`, zero live money movement.
+- **Canonical Service Fulfillment Matrix (`src/data/fulfillmentPolicy.ts`)**: Explicitly separates `AUTOMATED_LIVE` (domain RDAP/DoH lookup) from `MANUAL_REQUIRED` / `PROVIDER_PENDING` provisioning across all 7 categories.
+- **Editable Bilingual Legal Policy Draft Routes (`src/pages/public/LegalPoliciesPage.tsx`)**: Wires `/legal`, `/terms`, `/privacy`, `/refund-policy`, and `/sla` (previously hitting 404), clearly marked *Pending Professional Review / Chờ rà soát chuyên môn*.
+- **Operations Center & System Setup Polish**: Adds live `lastRefreshedAt` ICT timestamp on `/admin/operations-center` (`Chuẩn V6.2.0 Hardening`) and clarifies Production vs Preview/Development env separation on `/admin/system-setup`.
+- **Regression Suite (`tests/v620-final.test.ts`)**: 5 automated tests verifying V6.2.0 sync, precommercial safety locks, 7 PayOS fixture scenarios, fulfillment honesty, legal routes, and CI lint enforcement.
 
 ## Verification
 
@@ -29,21 +26,18 @@ npm run typecheck
 npm run smoke:runtime
 npm run test:run
 npm run build
+bun audit --audit-level=high
 npm run claims:dry-run -- --email=taminhnghia.com@gmail.com
 ```
 
-## V6.1.0 Documentation
+## V6.2.0 Documentation
 
 - [CHANGELOG.md](./CHANGELOG.md)
-- [docs/V600_REQUIREMENT_TRACEABILITY.md](./docs/V600_REQUIREMENT_TRACEABILITY.md)
-- [docs/V610_RELEASE_NOTES.md](./docs/V610_RELEASE_NOTES.md)
-- [docs/V610_REQUIREMENT_TRACEABILITY.md](./docs/V610_REQUIREMENT_TRACEABILITY.md)
-- [docs/V610_TEST_REPORT.md](./docs/V610_TEST_REPORT.md)
-- [docs/V610_E2E_REPORT.md](./docs/V610_E2E_REPORT.md)
-- [docs/V610_OWNER_SETUP_VI.md](./docs/V610_OWNER_SETUP_VI.md)
-- [docs/V610_SERVICE_MATRIX.md](./docs/V610_SERVICE_MATRIX.md)
-- [docs/V610_PAYOS_ACCEPTANCE_VI.md](./docs/V610_PAYOS_ACCEPTANCE_VI.md)
-- [docs/V610_EMAIL_ACCEPTANCE_VI.md](./docs/V610_EMAIL_ACCEPTANCE_VI.md)
-- [docs/V610_RBAC_MIGRATION_VI.md](./docs/V610_RBAC_MIGRATION_VI.md)
-- [docs/V610_COMMERCIAL_READINESS.md](./docs/V610_COMMERCIAL_READINESS.md)
-- [docs/V610_ROLLBACK.md](./docs/V610_ROLLBACK.md)
+- [docs/V620_RELEASE_NOTES.md](./docs/V620_RELEASE_NOTES.md)
+- [docs/V620_TEST_REPORT.md](./docs/V620_TEST_REPORT.md)
+- [docs/V620_E2E_REPORT.md](./docs/V620_E2E_REPORT.md)
+- [docs/V620_OWNER_SETUP_VI.md](./docs/V620_OWNER_SETUP_VI.md)
+- [docs/V620_SERVICE_MATRIX.md](./docs/V620_SERVICE_MATRIX.md)
+- [docs/V620_COMMERCIAL_READINESS.md](./docs/V620_COMMERCIAL_READINESS.md)
+- [docs/V620_ROLLBACK.md](./docs/V620_ROLLBACK.md)
+- [docs/V620_REMAINING_BLOCKERS.md](./docs/V620_REMAINING_BLOCKERS.md)

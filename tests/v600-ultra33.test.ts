@@ -50,7 +50,7 @@ function countFiles(dir: string): number {
   }, 0);
 }
 
-describe('ULTRA PROMPT 33 — NEXO ONE ASIA V6.1.0 Commercial Production Readiness', () => {
+describe('ULTRA PROMPT 33 — NEXO ONE ASIA V6.2.0 Commercial Production Readiness', () => {
   const originalLegacyFlag = process.env.LEGACY_EMAIL_SUPER_ADMIN_FALLBACK;
 
   afterEach(() => {
@@ -61,15 +61,15 @@ describe('ULTRA PROMPT 33 — NEXO ONE ASIA V6.1.0 Commercial Production Readine
     }
   });
 
-  it('synchronizes V6.1.0 across runtime, package, SEO locks, payment flags, and keeps api=12/12', () => {
+  it('synchronizes V6.2.0 across runtime, package, SEO locks, payment flags, and keeps api=12/12', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string; dependencies: Record<string, string> };
-    expect(pkg.version).toBe('6.1.0');
+    expect(pkg.version).toBe('6.2.0');
     // Ensure zustand major version was never accidentally altered
     expect(pkg.dependencies.zustand).toBeTruthy();
 
-    expect(CLIENT_ENV.version).toBe('V6.1.0');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.1.0');
-    expect(getPublicRuntimeConfig().version).toBe('V6.1.0');
+    expect(CLIENT_ENV.version).toBe('V6.2.0');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.2.0');
+    expect(getPublicRuntimeConfig().version).toBe('V6.2.0');
     expect(getServerBusinessMode()).toBe('precommercial');
     expect(getPublicRuntimeConfig().businessMode).toBe('precommercial');
     expect(countFiles(path.resolve('api'))).toBe(12);
@@ -82,7 +82,7 @@ describe('ULTRA PROMPT 33 — NEXO ONE ASIA V6.1.0 Commercial Production Readine
     const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf8');
     expect(indexHtml).toContain('noindex, nofollow');
     const robots = fs.readFileSync(path.resolve('public/robots.txt'), 'utf8');
-    expect(robots).toContain('V6.1.0');
+    expect(robots).toContain('V6.2.0');
     expect(robots).toContain('Disallow: /');
   });
 
@@ -176,7 +176,7 @@ describe('ULTRA PROMPT 33 — NEXO ONE ASIA V6.1.0 Commercial Production Readine
     expect(envEx).toContain('LEGACY_EMAIL_SUPER_ADMIN_FALLBACK');
   });
 
-  it('exposes rich V6.1.0 metadata on all 7 commercial launch gates and stays strictly locked', () => {
+  it('exposes rich V6.2.0 metadata on all 7 commercial launch gates and stays strictly locked', () => {
     const control = evaluateCommercialLaunchGates();
     expect(control.canActivateCommercial).toBe(false);
     expect(control.gates.length).toBe(7);
@@ -194,7 +194,7 @@ describe('ULTRA PROMPT 33 — NEXO ONE ASIA V6.1.0 Commercial Production Readine
     }
 
     const summary = buildProductionReadinessSummary();
-    expect(summary.version).toBe('V6.1.0');
+    expect(summary.version).toBe('V6.2.0');
     expect(summary.integrations.length).toBe(18);
     expect(summary.launchControl.canActivateCommercial).toBe(false);
   });

@@ -38,7 +38,7 @@ describe('Mega 11 — Official Domain Synchronization & Policy Locks', () => {
     expect(VERCEL_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
     expect(SERVER_OFFICIAL_SITE_URL).toBe('https://nexoone.asia');
     expect(SERVER_VERCEL_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
-    expect(CLIENT_ENV.version).toBe('V6.1.0');
+    expect(CLIENT_ENV.version).toBe('V6.2.0');
     expect(buildOfficialUrl('/r/PARTNER01')).toBe('https://nexoone.asia/r/PARTNER01');
   });
 
