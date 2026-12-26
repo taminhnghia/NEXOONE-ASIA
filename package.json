@@ -1,7 +1,7 @@
 {
   "name": "nexo-one-asia",
   "private": true,
-  "version": "6.0.0",
+  "version": "6.1.0",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
@@ -12,11 +12,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
     "smoke:runtime": "node --no-experimental-require-module scripts/runtime-smoke-check.mjs",
+    "claims:dry-run": "node scripts/migrate-owner-custom-claims.mjs --dry-run",
     "test:rules": "firebase emulators:exec --only firestore --project aqueous-zephyr-v4cnq \"npx vitest run tests/firestore.rules.test.ts\""
   },
   "dependencies": {

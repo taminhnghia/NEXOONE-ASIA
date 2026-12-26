@@ -151,6 +151,7 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
           trigger: 'manual_admin',
           actor: actor.email || actor.uid,
           jobCode,
+          dryRun: Boolean(body.dryRun),
         });
         sendSuccess(res, 200, result, requestId);
         return;

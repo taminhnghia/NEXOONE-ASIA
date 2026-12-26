@@ -119,7 +119,7 @@ function createMockRes() {
   };
 }
 
-describe('Super Mega Prompt 31 Final (V6.0.0) — Cost Optimization, Firestore Protection & Readiness 3.0', () => {
+describe('Super Mega Prompt 31 Final (V6.1.0) — Cost Optimization, Firestore Protection & Readiness 3.0', () => {
   const savedEnv = { ...process.env };
 
   beforeEach(() => {
@@ -133,13 +133,13 @@ describe('Super Mega Prompt 31 Final (V6.0.0) — Cost Optimization, Firestore P
     process.env = { ...savedEnv };
   });
 
-  it('synchronizes V6.0.0, denies server-only collections in firestore.rules, keeps api=12 and Hobby cron', () => {
-    expect(CLIENT_ENV.version).toBe('V6.0.0');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.0.0');
-    expect(getPublicRuntimeConfig().version).toBe('V6.0.0');
+  it('synchronizes V6.1.0, denies server-only collections in firestore.rules, keeps api=12 and Hobby cron', () => {
+    expect(CLIENT_ENV.version).toBe('V6.1.0');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.1.0');
+    expect(getPublicRuntimeConfig().version).toBe('V6.1.0');
 
     const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'));
-    expect(pkg.version).toBe('6.0.0');
+    expect(pkg.version).toBe('6.1.0');
 
     const vercel = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8'));
     expect(vercel.crons?.[0]?.path).toBe('/api/ops?action=automation_cron');

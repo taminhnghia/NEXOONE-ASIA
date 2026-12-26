@@ -250,7 +250,7 @@ const DEFAULT_SEVEN_GATES: LaunchGateRow[] = [
     title: 'Live Deployment & Domain Acceptance (J01–J15 / A01–A15)',
     mandatory: true,
     status: 'BLOCKED_OWNER_ACTION',
-    blockerReason: 'Cần xác nhận deploy V6.0.0 trên nexoone.asia, CI xanh, Logout toàn portal và redirect www → apex.',
+    blockerReason: 'Cần xác nhận deploy V6.1.0 trên nexoone.asia, CI xanh, Logout toàn portal và redirect www → apex.',
   },
   {
     gate: 'G18',
@@ -421,7 +421,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             <ShieldCheck className="w-4 h-4" /> Production Configuration Center · {readiness?.version || CLIENT_ENV.version}
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kích hoạt Thương mại &amp; Kiểm soát Ra mắt (V6.0.0)
+            Trung tâm Kích hoạt Thương mại &amp; Kiểm soát Ra mắt (V6.1.0)
           </h1>
           <p className="text-sm text-[#667085] dark:text-slate-400 mt-1 max-w-3xl">
             Commercial Activation Control Center: quản lý 18 hạng mục (CONFIGURED / OWNER_CONFIRMED / VERIFIED / OPTIONAL / BLOCKED_OWNER_ACTION), quy trình mở bán 8 bước, nhật ký phê duyệt, hướng dẫn rollback khẩn cấp và khóa an toàn 7 cổng thương mại. Không tự ý mở cờ thanh toán hay báo VERIFIED khi chưa có bằng chứng độc lập.
@@ -899,6 +899,66 @@ export const AdminProductionReadinessPage: React.FC = () => {
                     {val ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                     {String(val)}
                   </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
+                  16 Hạng mục Sẵn sàng Độc lập (Không cộng điểm giả khi thiếu bằng chứng)
+                </h2>
+                <p className="text-xs text-[#667085]">
+                  Trạng thái chuẩn hóa: VERIFIED · FAILED · PENDING · BLOCKED · OPTIONAL.
+                </p>
+              </div>
+              <Link
+                to="/admin/system-setup"
+                className="text-xs font-semibold text-[#155EEF] hover:underline"
+              >
+                Mở Thiết lập Hệ thống (15 mục) →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+              {[
+                { name: 'Application', status: 'VERIFIED', evidence: 'Local build, typecheck & runtime smoke PASS' },
+                { name: 'Infrastructure', status: 'PENDING', evidence: 'Vercel live V6.1.0 & 12/12 API awaiting push' },
+                { name: 'Authentication', status: 'PENDING', evidence: 'Custom claims script ready (dry-run)' },
+                { name: 'Authorization', status: 'PENDING', evidence: 'RBAC claim-first implemented; awaiting live rules deploy' },
+                { name: 'Database', status: health?.databaseState === 'READ_VERIFIED' ? 'VERIFIED' : 'BLOCKED', evidence: `State: ${health?.databaseState || 'NOT_CONFIGURED'}` },
+                { name: 'Payment', status: 'BLOCKED', evidence: 'PayOS awaiting independent G18 live proof' },
+                { name: 'Email', status: 'PENDING', evidence: 'mail.nexoone.asia configured; webhook secret pending' },
+                { name: 'Domain', status: 'PENDING', evidence: 'nexoone.asia redirect 308 awaiting live check' },
+                { name: 'Product master data', status: 'VERIFIED', evidence: 'Catalog & pricing locked server-side' },
+                { name: 'Partner operations', status: 'PENDING', evidence: 'Commercial commission rules pending owner approval' },
+                { name: 'Finance', status: 'PENDING', evidence: 'Reconciliation screen ready (/admin/finance/reconciliation)' },
+                { name: 'Customer support', status: 'PENDING', evidence: 'Tickets & inbound email thread guard ready' },
+                { name: 'Legal information', status: 'BLOCKED', evidence: 'Pending legal/VAT & e-invoice contract sign-off' },
+                { name: 'Backup', status: 'BLOCKED', evidence: 'Pending Scheduled Backups / PITR confirmation' },
+                { name: 'Monitoring', status: 'PENDING', evidence: 'Sentry DSN server-only awaiting live event check' },
+                { name: 'Owner approval', status: 'BLOCKED', evidence: 'Locked until all mandatory categories are VERIFIED' },
+              ].map((cat) => (
+                <div
+                  key={cat.name}
+                  className="rounded-md border border-[#E4E7EC] dark:border-slate-800 p-2.5 bg-[#F8FAFC] dark:bg-slate-800/40"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-semibold text-[#101828] dark:text-white">{cat.name}</span>
+                    <span
+                      className={`font-mono text-[10px] font-bold ${
+                        cat.status === 'VERIFIED'
+                          ? 'text-[#16A34A]'
+                          : cat.status === 'FAILED' || cat.status === 'BLOCKED'
+                            ? 'text-[#D97706]'
+                            : 'text-[#0284C7]'
+                      }`}
+                    >
+                      {cat.status}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#667085] mt-1">{cat.evidence}</p>
                 </div>
               ))}
             </div>

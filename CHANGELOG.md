@@ -1,44 +1,39 @@
 # CHANGELOG — NEXO ONE ASIA
 
-## [V6.0.0] — Ultra Prompt 33 (Commercial Production Readiness)
+## [V6.1.0] — Ultra Prompt 34 (Commercial Acceptance & One-Time Setup)
 
-### Security & RBAC
-- Added claim-first `hasSuperAdminClaim()` and `resolveSuperAdminEligibility()` in `server/lib/auth.ts`.
-- Added transitional env gate `LEGACY_EMAIL_SUPER_ADMIN_FALLBACK` (default `'true'` during migration; documented in `.env.example`).
-- Added protected `admins/{uid}` `super_admin` record recognition on server and updated `firestore.rules` (not auto-deployed) to evaluate custom claims (`request.auth.token.super_admin == true || request.auth.token.role == 'super_admin'`) before legacy email fallback.
-- Preserved all 9 server-only collection deny-alls in `firestore.rules`.
+### Added
+- **Owner Operations Center** (`src/pages/admin/AdminOperationsCenterPage.tsx`, route `/admin/operations-center`): 17 real-data clickable dashboard cards linking to live modules with honest `0`/empty states.
+- **One-Time Service Setup Wizard** (`src/pages/admin/AdminSystemSetupPage.tsx`, route `/admin/system-setup`): 15-section consolidated setup wizard with safe read-only connection checks and Vietnamese instructions.
+- **Payment Reconciliation Screen** (`src/pages/admin/AdminPaymentReconciliationPage.tsx`, route `/admin/finance/reconciliation`): PayOS/bank reconciliation table with `Asia/Ho_Chi_Minh` range presets, VND formatting, exception tracking, and CSV export.
+- **Safe Owner Custom-Claims Migration Script** (`scripts/migrate-owner-custom-claims.mjs`, `npm run claims:dry-run`): Default dry-run preview; requires `--apply --confirm-production` for live mutation.
+- **16 Independent Commercial Readiness Categories** panel in `/admin/commercial-launch` (`VERIFIED | FAILED | PENDING | BLOCKED | OPTIONAL`).
+- **Separated Order / Payment / Service State Machines** (`StandardOrderState`, `StandardPaymentState`, `StandardServiceState`, validators, and `mapLegacyOrderLifecycle`) in `server/lib/orderLifecycle.ts`.
+- **Renewal Intervals & Dry-Run Scheduler**: `DEFAULT_RENEWAL_INTERVAL_DAYS = [30, 15, 7, 3, 1]` and `dryRun` option in `server/services/automationScheduler.ts` + `server/handlers/opsApi.ts`.
+- **ESLint v10 Flat Config** (`eslint.config.mjs`): Separated `npm run lint` (`eslint .`) from `npm run typecheck` (`tsc --noEmit`).
+- **Behavioral Test Suite** (`tests/v610-ultra34.test.ts`): 5 tests verifying state machines, dry-run scheduler, dry-run claims script, new routes/categories, ESLint separation, and PWA denylist.
 
-### PWA Production Hardening
-- Updated `vite.config.ts` with `registerType: 'prompt'`, `devOptions.enabled: false`, and 3 explicit Workbox `NetworkOnly` rules for `/api/*`, Firebase/Firestore/Auth endpoints, and authenticated/admin/payment routes.
-- Added `clearPrivateRuntimeCaches()` invoked during `signOutAll()` and remote-tab logout in `src/contexts/AuthContext.tsx`.
-- Created and mounted `src/components/common/PWAUpdatePrompt.tsx` (VI/EN update banner using `useRegisterSW`).
+### Security & Hardening
+- Expanded PWA `navigateFallbackDenylist` in `vite.config.ts` to exclude `/api`, `/admin`, `/super-admin`, `/account`, `/partner`, `/workspace`, `/payment`, `/checkout`, and `/auth` from cached navigation fallback (verified in generated `dist/sw.js`).
+- Preserved `api/` at **`12/12`**, `BUSINESS_MODE=precommercial`, all 6 payment flags `false`, `noindex, nofollow`, and `robots.txt` `Disallow: /`.
 
-### Commercial Activation Control Center
-- Extended `LaunchGateResult` in `server/services/readinessService.ts` with `verificationEvidence`, `lastCheckedAt`, `responsibleRole`, `requiredOwnerAction`, `blockingIssue`, and `recommendedResolution`.
-- Distinguished `NOT_CONFIGURED`, `CONFIGURED`, `OWNER_CONFIRMED`, `VERIFIED`, and `FAILED` cleanly across all 7 mandatory launch gates.
-- Updated `src/pages/admin/AdminProductionReadinessPage.tsx` to display operational gate metadata.
-
-### Version Sync & Tests
-- Synchronized `V6.0.0` / `6.0.0` across 28 files (`package.json`, `src/config/env.ts`, `server/envConfig.ts`, `src/data/paymentCore.ts`, `server/lib/monitoring.ts`, `server/lib/orderLifecycle.ts`, `server/services/readinessService.ts`, `public/robots.txt`, and existing test suites).
-- Added `/tests/v600-ultra33.test.ts` (5 tests) covering version sync, RBAC custom-claim migration, `LEGACY_EMAIL_SUPER_ADMIN_FALLBACK=false`, PWA `NetworkOnly` + cache clearing, launch gate metadata, and fail-closed `401`/`503` checks.
-- Verified: `29 passed | 1 skipped (30 files)` · `337 passed | 13 skipped (350 tests)`, `tsc --noEmit` PASS, `npm run build` PASS, `api/` = `12/12`, `dist/sw.js` contains `3` `NetworkOnly` handlers.
-
-### Documentation
-- Added complete `V6.0.0` release suite (`FINAL_ACCEPTANCE_V600`, `PRODUCTION_READINESS_V600`, `ONE_TIME_SERVICE_SETUP_V600_VI`, `SECURITY_AUDIT_V600`, `TEST_REPORT_V600`, `GO_LIVE_CHECKLIST_V600_VI`, `ROLLBACK_RUNBOOK_V600`, `MASTER_DATA_V600`).
+### Version Sync & Verification
+- Synchronized `V6.1.0` / `6.1.0` across runtime config, UI, `public/robots.txt`, `package.json`, and 28 files.
+- Verified: `npm run lint` PASS, `npm run typecheck` PASS, `npm run build` PASS, `npm run smoke:runtime` PASS, `npm run test:run` **`30 passed | 1 skipped (31)`** · **`342 passed | 13 skipped (355)`**.
 
 ---
 
+## [V6.0.0] — Ultra Prompt 33 (Commercial Production Readiness)
+- Claim-first RBAC (`server/lib/auth.ts`, `firestore.rules`, `src/contexts/AuthContext.tsx`) with `LEGACY_EMAIL_SUPER_ADMIN_FALLBACK` migration flag.
+- PWA `NetworkOnly` runtime caching rules (3 handlers), logout Cache Storage cleanup, and `PWAUpdatePrompt.tsx` (VI/EN).
+- Additive operational metadata on all 7 mandatory launch gates.
+- Verified locally (`29 passed | 1 skipped`, `337 passed | 13 skipped`) and reported CI Run #13 SUCCESS on baseline commit `af1e7e55d3f8c3c1433bd9a3feadd0c2ccd2f5f8`.
+
 ## [V5.3.2] — Mega Prompt 32.2 + PWA Installability + Preview WebSocket Fix
-- Added `vite-plugin-pwa`, PNG icons (`192`, `512`, `maskable`, `apple-touch-icon`), `usePWAInstall`, `PWAInstallButton`, `OfflineIndicator`.
-- Added `GlobalAccountCenterPage`, `WorkspaceSwitcher`, `PortalCommandSearch`, `AdminSystemSettingsPage`, 7-group `ADMIN_NAV`, 10-role `MODULE_PERMISSION_MATRIX`, `canAssignRole()`, `GET /api/ops?action=rbac_matrix`.
-- Fixed Vite HMR WebSocket error in Cloud Run preview via `server.ts`.
+- Added `vite-plugin-pwa`, PNG icons, `GlobalAccountCenterPage`, `WorkspaceSwitcher`, `PortalCommandSearch`, `AdminSystemSettingsPage`, 10-role RBAC matrix, and preview WebSocket fix.
 
 ## [V5.3.0 / V5.3.1] — Mega Prompt 32 & Prompt 32.1 Logout Hotfix
-- Global `AccountMenu`, `signOutAll()` with cross-tab sync, `safeInternalRedirectPath()`.
-- 5 business modes, 8-step Controlled Launch Workflow, `GET/POST /api/ops?action=commercial_approval`, `robots.txt` private exclusions.
-
-## [V5.0.0 – V5.2.0] — Commercial Readiness, Resend Webhook, Scheduler & Firestore Protection
-- Verified Resend domain `mail.nexoone.asia`, Svix raw-body webhook, 10 safe automation jobs (Vercel Hobby daily cron), Firestore Distributed Protection Engine, optional Upstash Redis & Sentry HTTP Store API.
+- Global `AccountMenu`, cross-tab `signOutAll()`, `safeInternalRedirectPath()`, 8-step Controlled Launch Workflow.
 
 ## [V4.0.2] — Critical ESM/CJS Backend Recovery
 - Fixed `ERR_REQUIRE_ESM` (`firebase-admin` / `jwks-rsa` / `jose`), isolated `/api/health`, lazy Firebase Admin init, strict `12/12` API budget.

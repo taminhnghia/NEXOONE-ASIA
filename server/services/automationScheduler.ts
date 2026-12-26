@@ -174,6 +174,8 @@ const LOCK_TTL_MS = 5 * 60_000;
 const RUN_TIME_BUDGET_MS = 8_000;
 const MAX_HISTORY = 100;
 
+export const DEFAULT_RENEWAL_INTERVAL_DAYS: ReadonlyArray<number> = [30, 15, 7, 3, 1];
+
 export function isCronSecretConfigured(): boolean {
   const s = (process.env.CRON_SECRET || '').trim();
   return s.length >= 16 && !s.toUpperCase().includes('PLACEHOLDER') && !s.toUpperCase().startsWith('MY_');
@@ -204,6 +206,7 @@ export function listSchedulerStatus(): {
   httpMethod: string;
   jobCount: number;
   timeBudgetMs: number;
+  renewalIntervalDays: ReadonlyArray<number>;
   jobs: ReadonlyArray<ScheduledJobDefinition>;
   history: SchedulerExecutionRecord[];
   deadLetterQueue: SchedulerDeadLetterItem[];
@@ -216,6 +219,7 @@ export function listSchedulerStatus(): {
     httpMethod: 'GET',
     jobCount: SCHEDULED_JOB_REGISTRY.length,
     timeBudgetMs: RUN_TIME_BUDGET_MS,
+    renewalIntervalDays: DEFAULT_RENEWAL_INTERVAL_DAYS,
     jobs: SCHEDULED_JOB_REGISTRY,
     history: executionHistory.slice(0, 30),
     deadLetterQueue: dlqItems.slice(0, 30),
@@ -231,13 +235,16 @@ export async function runScheduledJobs(options: {
   trigger: 'cron' | 'manual_admin' | 'manual_replay';
   actor: string;
   jobCode?: ScheduledJobCode;
+  dryRun?: boolean;
 }): Promise<{
   ok: boolean;
   runId: string;
+  dryRun: boolean;
   status: SchedulerExecutionRecord['status'];
   businessMode: string;
   storageBackend: 'firestore' | 'in_memory_fallback';
   ttlRecordsCleaned: number;
+  renewalIntervalDays: ReadonlyArray<number>;
   results: Array<{ jobCode: ScheduledJobCode; status: string; note: string }>;
   historyCount: number;
 }> {
@@ -270,10 +277,12 @@ export async function runScheduledJobs(options: {
     return {
       ok: true,
       runId,
+      dryRun: Boolean(options.dryRun),
       status: 'SKIPPED_LOCKED',
       businessMode,
       storageBackend,
       ttlRecordsCleaned: 0,
+      renewalIntervalDays: DEFAULT_RENEWAL_INTERVAL_DAYS,
       results: [],
       historyCount: executionHistory.length,
     };
@@ -330,6 +339,17 @@ export async function runScheduledJobs(options: {
       }
 
       try {
+        if (options.dryRun) {
+          results.push({
+            jobCode: job.code,
+            status: 'DRY_RUN_PREVIEW',
+            note: job.externalChannel
+              ? 'Xem trước (dry-run): KHÔNG gửi email hoặc thông báo ra ngoài.'
+              : 'Xem trước (dry-run): KHÔNG thay đổi dữ liệu hay chạy dọn TTL.',
+          });
+          continue;
+        }
+
         if (job.code === 'expired_payment_cleanup') {
           const cleanup = await cleanupExpiredProtectionRecords(50);
           ttlRecordsCleaned = cleanup.totalDeleted;
@@ -394,10 +414,12 @@ export async function runScheduledJobs(options: {
     return {
       ok: true,
       runId,
+      dryRun: Boolean(options.dryRun),
       status: record.status,
       businessMode,
       storageBackend,
       ttlRecordsCleaned,
+      renewalIntervalDays: DEFAULT_RENEWAL_INTERVAL_DAYS,
       results,
       historyCount: executionHistory.length,
     };

@@ -158,6 +158,9 @@ const AdminAutomationCenterPage = lazyNamed(() => import('./pages/admin/AdminAut
 const AdminDataQualityPage = lazyNamed(() => import('./pages/admin/AdminDataQualityPage'), 'AdminDataQualityPage');
 const AdminFinanceCenterPage = lazyNamed(() => import('./pages/admin/AdminFinanceCenterPage'), 'AdminFinanceCenterPage');
 const AdminSystemSettingsPage = lazyNamed(() => import('./pages/admin/AdminSystemSettingsPage'), 'AdminSystemSettingsPage');
+const AdminOperationsCenterPage = lazyNamed(() => import('./pages/admin/AdminOperationsCenterPage'), 'AdminOperationsCenterPage');
+const AdminSystemSetupPage = lazyNamed(() => import('./pages/admin/AdminSystemSetupPage'), 'AdminSystemSetupPage');
+const AdminPaymentReconciliationPage = lazyNamed(() => import('./pages/admin/AdminPaymentReconciliationPage'), 'AdminPaymentReconciliationPage');
 const GlobalAccountCenterPage = lazyNamed(() => import('./pages/account/GlobalAccountCenterPage'), 'GlobalAccountCenterPage');
 
 // Commercial Storefronts, Solutions & Marketplace (lazy-loaded)
@@ -249,6 +252,7 @@ const WORKSPACE_NAV: PortalNavItem[] = [
 
 const ADMIN_NAV: PortalNavItem[] = [
   // Overview
+  { group: 'Tổng quan', label: 'Trung tâm Điều hành', to: '/admin/operations-center', icon: Activity },
   { group: 'Tổng quan', label: 'Điều hành tổng quan', to: '/admin', icon: LayoutDashboard, end: true },
   { group: 'Tổng quan', label: 'Data Quality Center', to: '/admin/data-quality', icon: Database },
 
@@ -275,11 +279,13 @@ const ADMIN_NAV: PortalNavItem[] = [
 
   // Finance
   { group: 'Tài chính', label: 'Finance & Payment Center', to: '/admin/finance', icon: Wallet, financeOnly: true },
+  { group: 'Tài chính', label: 'Đối soát thanh toán', to: '/admin/finance/reconciliation', icon: ClipboardList, financeOnly: true },
   { group: 'Tài chính', label: 'Phí & Quyết toán sàn', to: '/admin/marketplace/fees', icon: Wallet, financeOnly: true },
   { group: 'Tài chính', label: 'Nhà cung cấp & PO', to: '/admin/suppliers', icon: Building2, financeOnly: true },
   { group: 'Tài chính', label: 'Lợi nhuận dự án', to: '/admin/profitability', icon: FileSpreadsheet, financeOnly: true },
 
   // System
+  { group: 'Hệ thống', label: 'Thiết lập Hệ thống', to: '/admin/system-setup', icon: ShieldCheck },
   { group: 'Hệ thống', label: 'Cài đặt Hệ thống', to: '/admin/settings', icon: ShieldCheck },
   { group: 'Hệ thống', label: 'Master Data', to: '/admin/master-data', icon: Database },
   { group: 'Hệ thống', label: 'Tích hợp API', to: '/admin/integrations', icon: Plug },
@@ -293,6 +299,8 @@ const ADMIN_NAV: PortalNavItem[] = [
 ];
 
 const SUPER_ADMIN_NAV: PortalNavItem[] = [
+  { label: 'Trung tâm Điều hành', to: '/admin/operations-center', icon: Activity },
+  { label: 'Thiết lập Hệ thống', to: '/admin/system-setup', icon: ShieldCheck },
   { label: 'Hệ thống & Audit Log', to: '/super-admin', icon: Activity, end: true },
   { label: 'Commercial Launch', to: '/admin/commercial-launch', icon: ShieldCheck },
   { label: 'Owner Action Center', to: '/admin/production-readiness', icon: ShieldCheck },
@@ -647,6 +655,9 @@ export function App() {
             <Route path="system/readiness" element={<AdminSystemReadinessPage />} />
             <Route path="production-readiness" element={<AdminProductionReadinessPage />} />
             <Route path="commercial-launch" element={<AdminProductionReadinessPage />} />
+            <Route path="operations-center" element={<AdminOperationsCenterPage />} />
+            <Route path="system-setup" element={<AdminSystemSetupPage />} />
+            <Route path="finance/reconciliation" element={<AdminPaymentReconciliationPage />} />
             <Route path="settings" element={<AdminSystemSettingsPage />} />
             <Route path="profile" element={<GlobalAccountCenterPage />} />
           </Route>

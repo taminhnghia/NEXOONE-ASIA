@@ -38,7 +38,7 @@ function createMockRes() {
   return res as unknown as Response & { statusCode: number; body: unknown };
 }
 
-describe('MEGA PROMPT 32.2 — NEXO ONE ASIA V6.0.0 (PWA, Unified Account & RBAC)', () => {
+describe('MEGA PROMPT 32.2 — NEXO ONE ASIA V6.1.0 (PWA, Unified Account & RBAC)', () => {
   it('configures valid PWA manifest icons, iOS meta tags, and VitePWA devOptions', () => {
     const viteCfg = fs.readFileSync(path.resolve('vite.config.ts'), 'utf8');
     expect(viteCfg).toContain('VitePWA');
