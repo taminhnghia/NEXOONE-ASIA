@@ -38,14 +38,15 @@ function createMockRes() {
   return res as unknown as Response & { statusCode: number; body: unknown };
 }
 
-describe('MEGA PROMPT 32.2 — NEXO ONE ASIA V5.3.2 (PWA, Unified Account & RBAC)', () => {
+describe('MEGA PROMPT 32.2 — NEXO ONE ASIA V6.0.0 (PWA, Unified Account & RBAC)', () => {
   it('configures valid PWA manifest icons, iOS meta tags, and VitePWA devOptions', () => {
     const viteCfg = fs.readFileSync(path.resolve('vite.config.ts'), 'utf8');
     expect(viteCfg).toContain('VitePWA');
     expect(viteCfg).toContain("short_name: 'NEXO ONE'");
     expect(viteCfg).toContain("display: 'standalone'");
     expect(viteCfg).toContain('navigateFallbackDenylist');
-    expect(viteCfg).toContain('enabled: true');
+    expect(viteCfg).toContain("handler: 'NetworkOnly'");
+    expect(viteCfg).toContain('enabled: false');
 
     const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf8');
     expect(indexHtml).toContain('apple-touch-icon.png');

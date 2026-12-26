@@ -33,6 +33,7 @@ import {
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastContainer } from './components/common/ToastContainer';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
+import { PWAUpdatePrompt } from './components/common/PWAUpdatePrompt';
 import { DemoRoleSwitcher } from './components/common/DemoRoleSwitcher';
 import { AuthProvider } from './contexts/AuthContext';
 import { PublicLayout } from './layouts/PublicLayout';
@@ -677,6 +678,7 @@ export function App() {
 
         <ToastContainer />
         <OfflineIndicator />
+        <PWAUpdatePrompt />
         {CLIENT_ENV.showDemoRoleSwitcher && <DemoRoleSwitcher />}
       </BrowserRouter>
       </AuthProvider>

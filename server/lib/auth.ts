@@ -3,10 +3,48 @@ import { AppError } from './errors.js';
 import { getAdminAuthAsync, getAdminDbAsync } from './firebaseAdmin.js';
 import { hasPermission, normalizeRole, type BusinessRole, type Permission } from './permissions.js';
 
+// Transitional allowlist used ONLY when LEGACY_EMAIL_SUPER_ADMIN_FALLBACK !== 'false'.
+// Assign Firebase Auth custom claims ({ super_admin: true, role: 'super_admin' })
+// to owner accounts before setting LEGACY_EMAIL_SUPER_ADMIN_FALLBACK=false in production.
 const SUPER_ADMIN_EMAILS = new Set([
   'taminhnghia.com@gmail.com',
   'unicoffee.vn@gmail.com',
 ]);
+
+export type RoleSource = 'custom_claim' | 'admin_record' | 'legacy_email' | 'user_record' | 'guest';
+
+export function isLegacyEmailFallbackEnabled(): boolean {
+  return (process.env.LEGACY_EMAIL_SUPER_ADMIN_FALLBACK || 'true').trim().toLowerCase() !== 'false';
+}
+
+export function hasSuperAdminClaim(decoded: Record<string, unknown> | null | undefined): boolean {
+  if (!decoded) return false;
+  return decoded.super_admin === true || decoded.role === 'super_admin';
+}
+
+export function resolveSuperAdminEligibility(input: {
+  email: string;
+  emailVerified: boolean;
+  claims?: Record<string, unknown>;
+  adminRecordRole?: string | null;
+  legacyFallbackEnabled?: boolean;
+}): { isSuperAdmin: boolean; roleSource: RoleSource } {
+  if (hasSuperAdminClaim(input.claims)) {
+    return { isSuperAdmin: true, roleSource: 'custom_claim' };
+  }
+  const normalizedAdminRole = input.adminRecordRole ? normalizeRole(input.adminRecordRole) : null;
+  if (normalizedAdminRole === 'super_admin') {
+    return { isSuperAdmin: true, roleSource: 'admin_record' };
+  }
+  const allowLegacy = input.legacyFallbackEnabled ?? isLegacyEmailFallbackEnabled();
+  if (allowLegacy && input.emailVerified && SUPER_ADMIN_EMAILS.has(input.email.trim().toLowerCase())) {
+    return { isSuperAdmin: true, roleSource: 'legacy_email' };
+  }
+  if (normalizedAdminRole && normalizedAdminRole !== 'guest') {
+    return { isSuperAdmin: false, roleSource: 'admin_record' };
+  }
+  return { isSuperAdmin: false, roleSource: 'user_record' };
+}
 
 export interface AuthenticatedActor {
   uid: string;
@@ -15,6 +53,7 @@ export interface AuthenticatedActor {
   displayName: string;
   role: BusinessRole;
   isSuperAdmin: boolean;
+  roleSource?: RoleSource;
   isAuthenticated: boolean;
   organizationId: string | null;
   status?: 'active' | 'disabled' | 'suspended';
@@ -33,6 +72,7 @@ export const GUEST_ACTOR: AuthenticatedActor = {
   displayName: 'Guest',
   role: 'guest',
   isSuperAdmin: false,
+  roleSource: 'guest',
   isAuthenticated: false,
   organizationId: null,
   status: 'active',
@@ -75,7 +115,13 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
 
   const email = (decoded.email || '').trim().toLowerCase();
   const emailVerified = Boolean(decoded.email_verified);
-  const isSuperAdmin = emailVerified && SUPER_ADMIN_EMAILS.has(email);
+  const eligibility = resolveSuperAdminEligibility({
+    email,
+    emailVerified,
+    claims: decoded as Record<string, unknown>,
+  });
+  let isSuperAdmin = eligibility.isSuperAdmin;
+  let roleSource: RoleSource = eligibility.roleSource;
 
   let role: BusinessRole = isSuperAdmin ? 'super_admin' : 'individual_customer';
   let displayName = (decoded.name as string | undefined) || email.split('@')[0] || 'Member';
@@ -170,7 +216,14 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
       if (!isSuperAdmin && adminSnap.exists) {
         const adminData = adminSnap.data() || {};
         const adminRole = normalizeRole(adminData.role || 'system_admin');
-        if (adminRole !== 'guest') role = adminRole;
+        if (adminRole === 'super_admin') {
+          isSuperAdmin = true;
+          role = 'super_admin';
+          roleSource = 'admin_record';
+        } else if (adminRole !== 'guest') {
+          role = adminRole;
+          roleSource = 'admin_record';
+        }
       }
     } catch (err) {
       if (err instanceof AppError) throw err;
@@ -185,6 +238,7 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
     displayName,
     role,
     isSuperAdmin,
+    roleSource,
     isAuthenticated: true,
     organizationId,
     status: accountStatus,

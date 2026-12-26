@@ -52,6 +52,12 @@ interface LaunchGateRow {
   mandatory?: boolean;
   status: ReadinessStatusLabel;
   blockerReason: string;
+  verificationEvidence?: string;
+  lastCheckedAt?: string;
+  responsibleRole?: string;
+  requiredOwnerAction?: string;
+  blockingIssue?: string;
+  recommendedResolution?: string;
 }
 
 interface CommercialLaunchControl {
@@ -244,7 +250,7 @@ const DEFAULT_SEVEN_GATES: LaunchGateRow[] = [
     title: 'Live Deployment & Domain Acceptance (J01–J15 / A01–A15)',
     mandatory: true,
     status: 'BLOCKED_OWNER_ACTION',
-    blockerReason: 'Cần xác nhận deploy V5.3.2 trên nexoone.asia, CI xanh, Logout toàn portal và redirect www → apex.',
+    blockerReason: 'Cần xác nhận deploy V6.0.0 trên nexoone.asia, CI xanh, Logout toàn portal và redirect www → apex.',
   },
   {
     gate: 'G18',
@@ -415,7 +421,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
             <ShieldCheck className="w-4 h-4" /> Production Configuration Center · {readiness?.version || CLIENT_ENV.version}
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kích hoạt Thương mại &amp; Kiểm soát Ra mắt (V5.3.2)
+            Trung tâm Kích hoạt Thương mại &amp; Kiểm soát Ra mắt (V6.0.0)
           </h1>
           <p className="text-sm text-[#667085] dark:text-slate-400 mt-1 max-w-3xl">
             Commercial Activation Control Center: quản lý 18 hạng mục (CONFIGURED / OWNER_CONFIRMED / VERIFIED / OPTIONAL / BLOCKED_OWNER_ACTION), quy trình mở bán 8 bước, nhật ký phê duyệt, hướng dẫn rollback khẩn cấp và khóa an toàn 7 cổng thương mại. Không tự ý mở cờ thanh toán hay báo VERIFIED khi chưa có bằng chứng độc lập.
@@ -836,7 +842,7 @@ export const AdminProductionReadinessPage: React.FC = () => {
               </span>
             </div>
             {gatesToDisplay.map((g) => (
-              <div key={g.gate} className="border-t border-[#E4E7EC] dark:border-slate-800 pt-3 first:border-0 first:pt-0">
+              <div key={g.gate} className="border-t border-[#E4E7EC] dark:border-slate-800 pt-3 first:border-0 first:pt-0 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-semibold text-sm text-[#101828] dark:text-white">
                     {g.gate} — {g.title}
@@ -845,7 +851,26 @@ export const AdminProductionReadinessPage: React.FC = () => {
                     {g.status}
                   </span>
                 </div>
-                <p className="text-xs text-[#667085] mt-1">{g.blockerReason}</p>
+                <p className="text-xs text-[#667085]">{g.blockerReason}</p>
+                {(g.verificationEvidence || g.responsibleRole || g.recommendedResolution) && (
+                  <div className="rounded-md bg-[#F8FAFC] dark:bg-slate-800/40 border border-[#E4E7EC] dark:border-slate-800 p-2.5 text-[11px] text-[#475467] dark:text-slate-300 space-y-1">
+                    {g.responsibleRole && (
+                      <p><span className="font-semibold text-[#344054] dark:text-slate-200">Phụ trách:</span> {g.responsibleRole}{g.lastCheckedAt ? ` · Kiểm tra: ${formatTime(g.lastCheckedAt)}` : ''}</p>
+                    )}
+                    {g.verificationEvidence && (
+                      <p className="font-mono text-[10.5px] break-words"><span className="font-sans font-semibold text-[#344054] dark:text-slate-200">Bằng chứng:</span> {g.verificationEvidence}</p>
+                    )}
+                    {g.blockingIssue && (
+                      <p><span className="font-semibold text-[#B45309] dark:text-amber-400">Vấn đề chặn:</span> {g.blockingIssue}</p>
+                    )}
+                    {g.requiredOwnerAction && (
+                      <p><span className="font-semibold text-[#344054] dark:text-slate-200">Hành động chủ sở hữu:</span> {g.requiredOwnerAction}</p>
+                    )}
+                    {g.recommendedResolution && (
+                      <p><span className="font-semibold text-[#155EEF] dark:text-sky-400">Khuyến nghị xử lý:</span> {g.recommendedResolution}</p>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

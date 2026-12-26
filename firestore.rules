@@ -17,13 +17,27 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isSuperAdmin() {
+    // V6.0.0 RBAC: Prefer verified Firebase Auth custom claims first.
+    // Remove isLegacySuperAdminEmail() ONLY after owner custom claims
+    // ({ super_admin: true, role: 'super_admin' }) are assigned and verified.
+    function hasSuperAdminClaim() {
+      return isSignedIn() && (
+        request.auth.token.super_admin == true ||
+        request.auth.token.role == 'super_admin'
+      );
+    }
+
+    function isLegacySuperAdminEmail() {
       return isSignedIn() &&
         request.auth.token.email_verified == true &&
         request.auth.token.email in [
           'taminhnghia.com@gmail.com',
           'unicoffee.vn@gmail.com'
         ];
+    }
+
+    function isSuperAdmin() {
+      return hasSuperAdminClaim() || isLegacySuperAdminEmail();
     }
 
     function isAdmin() {
@@ -144,7 +158,7 @@ service cloud.firestore {
         isValidId(userId) &&
         request.resource.data.keys().hasAll(['role', 'grantedAt']) &&
         request.resource.data.keys().hasOnly(['role', 'grantedAt']) &&
-        request.resource.data.role == 'admin' &&
+        request.resource.data.role in ['admin', 'super_admin'] &&
         request.resource.data.grantedAt == request.time;
       allow delete: if isSuperAdmin();
     }

@@ -34,10 +34,30 @@ export function safeInternalRedirectPath(raw: string | null | undefined, fallbac
   return trimmed;
 }
 
+export function hasSuperAdminClaim(claims: Record<string, unknown> | undefined): boolean {
+  if (!claims) return false;
+  return claims.super_admin === true || claims.role === 'super_admin';
+}
+
+// Transitional email check kept strictly during custom-claim migration.
 export function isVerifiedSuperAdminEmail(email: string | null | undefined, emailVerified: boolean | undefined): boolean {
   if (!email || !emailVerified) return false;
   const normalized = email.trim().toLowerCase();
   return SUPER_ADMIN_EMAILS.some((adminEmail) => adminEmail === normalized);
+}
+
+export async function clearPrivateRuntimeCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    const names = await caches.keys();
+    await Promise.all(
+      names
+        .filter((name) => !name.includes('workbox-precache'))
+        .map((name) => caches.delete(name))
+    );
+  } catch {
+    // ignore Cache Storage restrictions in private iframes
+  }
 }
 
 export interface MemberProfile {
@@ -157,7 +177,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loadOrCreateFirebaseProfile = useCallback(async (user: FirebaseUser): Promise<MemberProfile | null> => {
     const path = `users/${user.uid}`;
     const ref = doc(db, 'users', user.uid);
-    const superAdmin = isVerifiedSuperAdminEmail(user.email, user.emailVerified);
+    let claimSuperAdmin = false;
+    try {
+      const tokenResult = await user.getIdTokenResult();
+      claimSuperAdmin = hasSuperAdminClaim(tokenResult.claims as Record<string, unknown>);
+    } catch {
+      claimSuperAdmin = false;
+    }
+    const superAdmin = claimSuperAdmin || isVerifiedSuperAdminEmail(user.email, user.emailVerified);
     const detectedProvider = resolveFirebaseProvider(user);
 
     try {
@@ -610,6 +637,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // ignore storage access errors in private iframes
     }
+    void clearPrivateRuntimeCaches();
     useNexoStore.getState().setActiveRole('visitor');
   }, []);
 

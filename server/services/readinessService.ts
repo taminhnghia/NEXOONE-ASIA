@@ -73,6 +73,12 @@ export interface LaunchGateResult {
   mandatory: boolean;
   status: ReadinessStatusLabel;
   blockerReason: string;
+  verificationEvidence: string;
+  lastCheckedAt: string;
+  responsibleRole: string;
+  requiredOwnerAction: string;
+  blockingIssue: string;
+  recommendedResolution: string;
 }
 
 export interface CommercialLaunchControl {
@@ -149,6 +155,8 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
     fbStatus.invalidJsonWarning ||
     fbStatus.invalidPrivateKeyWarning;
 
+  const checkedAt = new Date().toISOString();
+
   const gates: LaunchGateResult[] = [
     {
       gate: 'G16',
@@ -157,63 +165,119 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       status: dbWarning
         ? 'FAILED'
         : ints.firebaseAdminConfigured
-          ? 'PARTIAL'
-          : 'BLOCKED_OWNER_ACTION',
+          ? 'CONFIGURED'
+          : 'NOT_CONFIGURED',
       blockerReason: dbWarning
         ? dbWarning
         : ints.firebaseAdminConfigured
           ? 'Cần xác minh READ_VERIFIED trên /api/health?probe=db và duyệt deploy live rules/indexes.'
           : 'Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production.',
+      verificationEvidence: dbWarning
+        ? `DATABASE_WARNING: ${dbWarning}`
+        : ints.firebaseAdminConfigured
+          ? `Admin SDK configured for ${fbStatus.expectedDatabaseId} (pending live READ_VERIFIED probe).`
+          : 'No server-side Firebase Admin credentials detected in runtime.',
+      lastCheckedAt: checkedAt,
+      responsibleRole: 'Platform Engineering / Super Admin',
+      requiredOwnerAction: 'Cấp FIREBASE_SERVICE_ACCOUNT_JSON + FIREBASE_DATABASE_ID đúng trên Vercel và duyệt deploy firestore.rules.',
+      blockingIssue: dbWarning || (ints.firebaseAdminConfigured ? 'Chưa có bằng chứng READ_VERIFIED live.' : 'Chưa cấu hình khóa Service Account.'),
+      recommendedResolution: 'Chạy /api/health?probe=db trên production sau khi nạp Service Account và bật Scheduled Backups/PITR.',
     },
     {
       gate: 'G17',
       title: 'Live Deployment & Domain Acceptance (J01–J15 / A01–A15)',
       mandatory: true,
-      status: 'BLOCKED_OWNER_ACTION',
+      status: 'NOT_CONFIGURED',
       blockerReason:
-        'Cần push bản V5.3.2 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
+        'Cần push bản V6.0.0 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
+      verificationEvidence: 'Local build & smoke checks ready; live GitHub/Vercel production deployment proof pending.',
+      lastCheckedAt: checkedAt,
+      responsibleRole: 'Release Manager / DevOps',
+      requiredOwnerAction: 'Push nhánh main lên GitHub, kiểm tra Vercel Production build xanh và xác nhận redirect www → apex (308).',
+      blockingIssue: 'Chưa có biên bản kiểm chứng live sau khi deploy bản V6.0.0.',
+      recommendedResolution: 'Chạy checklist J01–J15 / A01–A15 trên https://nexoone.asia và lưu URL deployment xanh.',
     },
     {
       gate: 'G18',
       title: 'PayOS & Live Payment Acceptance',
       mandatory: true,
-      status: ints.payosConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      status: ints.payosConfigured ? 'OWNER_CONFIRMED' : 'NOT_CONFIGURED',
       blockerReason:
         'Chủ sở hữu báo cáo đã cấu hình PayOS; giữ PAYMENT_ENABLED=false và LIVE_PAYMENT_ENABLED=false cho tới khi đối chiếu độc lập đủ 4 biến PAYOS_*, webhook và biên bản nghiệm thu.',
+      verificationEvidence: ints.payosConfigured
+        ? '4 PAYOS_* env vars present; live webhook & small-value reconciliation evidence still pending.'
+        : 'PayOS env vars not detected in current runtime; owner reported configuring on Vercel.',
+      lastCheckedAt: checkedAt,
+      responsibleRole: 'Finance Lead / Super Admin',
+      requiredOwnerAction: 'Đối chiếu 4 biến PAYOS_*, đăng ký webhook HTTPS và nghiệm thu 1 giao dịch thật giá trị nhỏ có biên bản.',
+      blockingIssue: 'Chưa đối chiếu độc lập giao dịch live & webhook PayOS (OWNER_CONFIRMED ≠ VERIFIED).',
+      recommendedResolution: 'Giữ PAYMENT_ENABLED=false / LIVE_PAYMENT_ENABLED=false cho đến khi hoàn tất đối soát và ký biên bản G18.',
     },
     {
       gate: 'EMAIL',
       title: `Transactional Email Acceptance (Resend ${VERIFIED_RESEND_DOMAIN} + Webhook)`,
       mandatory: true,
-      status: emailCfg.configured ? 'PARTIAL' : 'NOT_CONFIGURED',
+      status: emailCfg.configured ? 'OWNER_CONFIRMED' : 'NOT_CONFIGURED',
       blockerReason: emailCfg.configured
         ? `Chủ sở hữu đã xác minh ${VERIFIED_RESEND_DOMAIN}. Chạy Safe Test Resend & cấu hình RESEND_WEBHOOK_SECRET để nghiệm thu độc lập.`
         : `Chưa nạp EMAIL_PROVIDER_API_KEY và EMAIL_FROM (khuyến nghị noreply@${VERIFIED_RESEND_DOMAIN}) trên Vercel.`,
+      verificationEvidence: emailCfg.configured
+        ? `EMAIL_PROVIDER=${emailCfg.provider}; domain=${VERIFIED_RESEND_DOMAIN}; webhookSecret=${isResendWebhookSecretConfigured() ? 'CONFIGURED' : 'MISSING'}.`
+        : `Verified domain reported by owner (${VERIFIED_RESEND_DOMAIN}), API key not visible in current runtime.`,
+      lastCheckedAt: checkedAt,
+      responsibleRole: 'Operations / Super Admin',
+      requiredOwnerAction: `Chạy Safe Test Resend cho ${VERIFIED_RESEND_DOMAIN} và bổ sung RESEND_WEBHOOK_SECRET trên Vercel.`,
+      blockingIssue: isResendWebhookSecretConfigured()
+        ? 'Chưa có bằng chứng gửi/nhận email live và sự kiện webhook thực tế.'
+        : 'Thiếu RESEND_WEBHOOK_SECRET để xác thực chữ ký Svix.',
+      recommendedResolution: 'Đăng ký Resend Webhook về /api/ops?action=email_webhook&provider=resend và kiểm tra 1 email thử nghiệm nội bộ.',
     },
     {
       gate: 'LEGAL_TAX',
       title: 'Legal, Privacy & E-Invoice / VAT Approval',
       mandatory: true,
-      status: ints.einvoiceConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
+      status: ints.einvoiceConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
       blockerReason:
         'Cần luật sư rà soát điều khoản/bảo mật/hoàn tiền và kế toán duyệt VAT + nhà cung cấp hóa đơn điện tử.',
+      verificationEvidence: ints.einvoiceConfigured
+        ? 'EINVOICE_PROVIDER_API_KEY present; signed legal/VAT approval record pending.'
+        : 'E-invoice provider API key missing; legal/tax sign-off not yet recorded.',
+      lastCheckedAt: checkedAt,
+      responsibleRole: 'Legal & Accounting',
+      requiredOwnerAction: 'Duyệt /terms, /privacy, /refund-policy, /sla và ký hợp đồng hóa đơn điện tử VAT.',
+      blockingIssue: 'Thiếu phê duyệt pháp lý (NĐ 13/2023/NĐ-CP) & cấu hình hóa đơn điện tử.',
+      recommendedResolution: 'Hoàn tất rà soát hợp đồng mẫu, lưu bản phê duyệt của luật sư/kế toán và nạp EINVOICE_PROVIDER_API_KEY.',
     },
     {
       gate: 'SECURITY',
       title: 'Security & Signing Secrets Acceptance',
       mandatory: true,
-      status: ints.sessionSecretConfigured ? 'CONFIGURED' : 'BLOCKED_OWNER_ACTION',
+      status: ints.sessionSecretConfigured ? 'CONFIGURED' : 'NOT_CONFIGURED',
       blockerReason: ints.sessionSecretConfigured
         ? 'Khóa ký đã có & Firestore Distributed Protection Engine đã tích hợp sẵn (Upstash Redis là tùy chọn). Cần xác nhận bun audit CI & Sentry event thực tế.'
         : 'Thiếu SESSION_SECRET / ORDER_RECEIPT_SECRET trên Vercel Production.',
+      verificationEvidence: `sessionSecret=${ints.sessionSecretConfigured}; sentry=${ints.sentryConfigured}; legacyEmailFallback=${(process.env.LEGACY_EMAIL_SUPER_ADMIN_FALLBACK || 'true') !== 'false' ? 'ENABLED_MIGRATION' : 'DISABLED'}.`,
+      lastCheckedAt: checkedAt,
+      responsibleRole: 'Security Lead / Super Admin',
+      requiredOwnerAction: 'Gán custom claim super_admin:true cho tài khoản owner, kiểm tra bun audit CI và gửi thử Safe Test Sentry.',
+      blockingIssue: ints.sessionSecretConfigured
+        ? 'Chưa hoàn tất chuyển đổi custom claims hoàn toàn và xác nhận Sentry event live.'
+        : 'Thiếu SESSION_SECRET / ORDER_RECEIPT_SECRET trên Vercel Production.',
+      recommendedResolution: 'Sinh khóa HMAC 32 bytes, gán Firebase custom claims, sau đó đặt LEGACY_EMAIL_SUPER_ADMIN_FALLBACK=false.',
     },
     {
       gate: 'OWNER',
       title: 'Explicit Owner Launch Approval',
       mandatory: true,
-      status: 'BLOCKED_OWNER_ACTION',
+      status: 'NOT_CONFIGURED',
       blockerReason:
         'Chủ sở hữu chỉ ký duyệt chuyển BUSINESS_MODE=commercial sau khi toàn bộ 6 cổng trên đạt VERIFIED.',
+      verificationEvidence: 'Pending signed owner decision via /api/ops?action=commercial_approval after all 6 prior gates are VERIFIED.',
+      lastCheckedAt: checkedAt,
+      responsibleRole: 'Business Owner / Super Admin',
+      requiredOwnerAction: 'Chỉ phê duyệt chuyển sang BUSINESS_MODE=commercial khi 6/6 cổng kỹ thuật & pháp lý đạt VERIFIED.',
+      blockingIssue: 'Khóa an toàn thương mại đang bật (fail-closed) theo chính sách V6.0.0.',
+      recommendedResolution: 'Thực hiện quy trình mở bán 8 bước tại /admin/commercial-launch và lưu audit log phê duyệt.',
     },
   ];
 
@@ -588,7 +652,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['SENTRY_DSN'],
       missingEnvVars: findMissingEnvVars(['SENTRY_DSN']),
       consoleUrl: 'https://sentry.io',
-      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@5.3.2).',
+      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@6.0.0).',
       stepsVi: [
         'Owner đã thêm SENTRY_DSN trên Vercel Production (chỉ dùng phía máy chủ, không thêm VITE_ prefix).',
         'Chạy nút Kiểm tra an toàn để gửi event info thử nghiệm (không PII/secret) tới Sentry Store API.',
@@ -609,7 +673,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
       missingEnvVars: findMissingEnvVars(['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']),
       consoleUrl: 'https://console.upstash.com',
-      instructions: 'Tùy chọn tăng tốc sau này. Trong V5.3.2, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
+      instructions: 'Tùy chọn tăng tốc sau này. Trong V6.0.0, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
       stepsVi: [
         'Không bắt buộc cấu hình để mở bán thương mại giai đoạn đầu.',
         'Khi lưu lượng tăng cao, có thể tạo database Redis trên Upstash và thêm REST URL/Token.',
