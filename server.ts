@@ -1,6 +1,7 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import domainCheck from './api/domain-check.js';
@@ -74,10 +75,23 @@ const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (!isProd) {
+    const isCloudPreview =
+      process.env.DISABLE_HMR === 'true' ||
+      Boolean(process.env.K_SERVICE) ||
+      Boolean(process.env.APP_URL && process.env.APP_URL.includes('.run.app'));
+    if (isCloudPreview) {
+      process.env.DISABLE_HMR = 'true';
+    }
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        ws: isCloudPreview ? false : undefined,
+        hmr: isCloudPreview ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -91,7 +105,7 @@ async function startServer() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`NEXO ONE server listening on http://localhost:${PORT}`);
   });
 }
