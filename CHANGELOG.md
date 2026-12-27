@@ -1,5 +1,42 @@
 # CHANGELOG — NEXO ONE ASIA
 
+## [V6.3.0] — Production Go-Live Hardening & Consolidation
+
+### Fixed (Root Causes)
+- **Email/Password Registration & Firestore Persistence** (`firestore.rules`, `src/contexts/AuthContext.tsx`):
+  - Added `'password'` to allowed `provider` values in `firestore.rules` (`['google', 'facebook', 'password']`) to match `firebase-blueprint.json` and `DRAFT_firestore.rules`.
+  - Removed the silent `'password'` bypass/in-memory fallback in `AuthContext.tsx` (`loadOrCreateFirebaseProfile` and `updateMemberDetails`) so every Firebase Auth provider persists and updates real `users/{uid}` Firestore documents with explicit error surfacing if rules are not yet deployed.
+  - Added emulator test case in `tests/firestore.rules.test.ts` verifying `'password'` profile creation/update and blocking provider spoofing or role escalation.
+- **Production Access-Denied Gate** (`src/layouts/PortalLayout.tsx`):
+  - Gated the `"Chuyển vai trò phù hợp (Demo)"` button strictly behind `CLIENT_ENV.showDemoRoleSwitcher` (`demo`/`development`/`DEV` only). Non-demo environments now show `"Đăng nhập tài khoản phù hợp"` and a Logout action for signed-in users.
+- **Checkout Idempotency Key Integrity** (`src/pages/public/CartCheckoutPages.tsx`):
+  - Updated `idempotencyKey` derivation to hash the full cart signature (`productId`, `planName`, `billingCycle`, `quantity`, `selectedAddons`, `appliedCouponCode`) instead of `billableItems.length` alone.
+- **Production Copy Hygiene** (`src/App.tsx`, `src/pages/public/ResourcesSupportPages.tsx`):
+  - Made referral toast (`/r/:code`), `/academy`, `/about`, `/careers`, `SupportCenterPage`, and `StatusPage` mode-aware via `CLIENT_ENV.isDemo` so non-demo environments no longer claim Demo Mode.
+- **Stale Version References** (`server/services/readinessService.ts`):
+  - Replaced remaining `V4.0.1` owner action prompts with `V6.3.0`.
+
+### Added
+- **V6.3.0 Go-Live Regression Suite** (`tests/v630-golive.test.ts`): 5 automated tests covering version sync, `firestore.rules` `'password'` support, `AuthContext` bypass removal, `PortalLayout` demo gate, checkout `idempotencyKey` signature, and copy hygiene.
+- **Root Production Readiness Report** (`PRODUCTION_READINESS.md`): Consolidates verified results, skipped checks, and external service blockers for owner go-live.
+
+### Changed
+- Synchronized `V6.3.0` / `6.3.0` across `package.json`, `public/robots.txt`, `src/`, `server/`, and `tests/` (35 files updated).
+- Preserved `src/data/ecosystemI18n.ts`, `src/data/packageThemes.ts`, and `src/data/visualAssets.ts`.
+
+### Verification (Actual Results)
+- `npm run lint` (`eslint . && node scripts/lint-ts-security.mjs`): **PASS** (`175 TS/TSX files scanned, 8 rules, api=12/12`)
+- `npm run typecheck`: **PASS**
+- `npm run build`: **PASS**
+- `npm run smoke:runtime`: **PASS** (`jose@4.15.9`, `firebase-admin` chain OK, health isolated, `api=12/12`)
+- `npm run test:run`: **PASS** — **`32 passed | 1 skipped (33 files)`** · **`352 passed | 14 skipped (366 tests)`**
+- `npm run test:rules`: **SKIPPED locally** (14 Firestore Emulator tests require Java 21; runs in GitHub Actions CI with `REQUIRE_FIRESTORE_EMULATOR=1`)
+- `npm ci`: **SKIPPED locally** (repo uses `bun.lock`, no `package-lock.json`)
+- Git commit / push: **BLOCKED in container** (`.git` directory is absent here)
+- Safety locks preserved: `api/` = **`12/12`**, `BUSINESS_MODE=precommercial`, 6/6 payment flags `false`, `noindex, nofollow`, `robots.txt` `Disallow: /`.
+
+---
+
 ## [V6.2.0] — Final Production Hardening & Go-Live Accelerator
 
 ### Added

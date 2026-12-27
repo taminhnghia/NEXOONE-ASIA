@@ -4,7 +4,7 @@ import { serverLogger } from './logger.js';
 import { checkFirestoreRateLimit } from '../services/firestoreProtection.js';
 
 /**
- * NEXO ONE ASIA V6.2.0 — Optional Sentry & Upstash Redis + Firestore Protection integrations.
+ * NEXO ONE ASIA V6.3.0 — Optional Sentry & Upstash Redis + Firestore Protection integrations.
  * Pure Node.js fetch() & crypto — ZERO extra npm dependencies (preserves V4.0.2 ESM/CJS stability).
  *
  * Distributed Rate-Limit Chain:
@@ -142,7 +142,7 @@ export async function probeUpstashConnection(): Promise<{
       ok: true,
       configured: false,
       status: 'OPTIONAL',
-      message: 'Upstash Redis là tùy chọn (không bắt buộc trong V6.2.0). Hệ thống dùng Firestore Distributed Protection Engine khi Firebase Admin sẵn sàng.',
+      message: 'Upstash Redis là tùy chọn (không bắt buộc trong V6.3.0). Hệ thống dùng Firestore Distributed Protection Engine khi Firebase Admin sẵn sàng.',
     };
   }
   const baseUrl = process.env.UPSTASH_REDIS_REST_URL!.trim().replace(/\/+$/, '');
@@ -344,7 +344,7 @@ function buildSentryPayload(context: SentryReportContext, eventId: string): Reco
     timestamp: new Date().toISOString(),
     platform: 'node',
     level: context.level || 'error',
-    release: 'nexo-one-asia@6.2.0',
+    release: 'nexo-one-asia@6.3.0',
     environment: process.env.APP_ENV || process.env.VERCEL_ENV || 'production',
     message: {
       formatted: `[${context.category || 'backend'}] ${scrubSensitiveString(context.event)} (${context.errorCode || 'UNKNOWN'})`,
@@ -404,7 +404,7 @@ export function reportServerErrorToSentry(context: SentryReportContext): {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${parsed.publicKey}, sentry_client=nexo-node/6.2.0`,
+      'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${parsed.publicKey}, sentry_client=nexo-node/6.3.0`,
     },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(2500),
@@ -464,7 +464,7 @@ export async function sendSafeSentryVerificationEvent(requestId: string): Promis
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${parsed.publicKey}, sentry_client=nexo-node/6.2.0`,
+        'X-Sentry-Auth': `Sentry sentry_version=7, sentry_key=${parsed.publicKey}, sentry_client=nexo-node/6.3.0`,
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(4000),

@@ -216,23 +216,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const displayName = (user.displayName || user.email.split('@')[0] || 'Thành viên NEXO ONE').slice(0, 120);
       const photoURL = sanitizePhotoUrl(user.photoURL);
-      // Note: Existing live firestore.rules allows provider in ['google', 'facebook'].
-      // Avoid throwing rules errors for 'password' sign-ups until updated rules are deployed.
-      if (detectedProvider === 'google' || detectedProvider === 'facebook') {
-        const newDoc = {
-          uid: user.uid,
-          email: user.email,
-          displayName,
-          photoURL,
-          provider: detectedProvider,
-          role: 'member' as const,
-          phone: '',
-          companyName: '',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        };
-        await setDoc(ref, newDoc);
-      }
+      const newDoc = {
+        uid: user.uid,
+        email: user.email,
+        displayName,
+        photoURL,
+        provider: detectedProvider,
+        role: 'member' as const,
+        phone: '',
+        companyName: '',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      await setDoc(ref, newDoc);
       return {
         uid: user.uid,
         email: user.email,
@@ -246,20 +242,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isSuperAdmin: superAdmin,
       };
     } catch (err) {
-      if (detectedProvider === 'password') {
-        return {
-          uid: user.uid,
-          email: user.email || '',
-          emailVerified: Boolean(user.emailVerified),
-          displayName: (user.displayName || user.email?.split('@')[0] || 'Thành viên NEXO ONE').slice(0, 120),
-          photoURL: sanitizePhotoUrl(user.photoURL),
-          provider: 'password',
-          role: superAdmin ? 'super_admin' : 'member',
-          phone: '',
-          companyName: '',
-          isSuperAdmin: superAdmin,
-        };
-      }
       handleFirestoreError(err, OperationType.WRITE, path);
     }
   }, []);
@@ -304,6 +286,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const profile = await loadOrCreateFirebaseProfile(user);
           setFirebaseMember(profile);
         } catch {
+          setAuthError('Chưa thể đồng bộ hồ sơ thành viên với Firestore. Vui lòng kiểm tra firestore.rules đã triển khai.');
           setFirebaseMember(
             user.email
               ? {
@@ -581,14 +564,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cleanCompany = details.companyName.trim().slice(0, 160);
 
       if ((member.provider === 'google' || member.provider === 'password') && firebaseUser) {
-        if (member.provider === 'password') {
-          await updateProfile(firebaseUser, { displayName: cleanName }).catch(() => {});
-          setFirebaseMember((prev) =>
-            prev ? { ...prev, displayName: cleanName, phone: cleanPhone, companyName: cleanCompany } : prev
-          );
-          addToast({ type: 'success', title: 'Đã cập nhật hồ sơ thành viên.' });
-          return;
-        }
         const path = `users/${firebaseUser.uid}`;
         try {
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
@@ -598,11 +573,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             companyName: cleanCompany,
             updatedAt: serverTimestamp(),
           });
+          if (member.provider === 'password') {
+            await updateProfile(firebaseUser, { displayName: cleanName }).catch(() => {});
+          }
           setFirebaseMember((prev) =>
             prev ? { ...prev, displayName: cleanName, phone: cleanPhone, companyName: cleanCompany } : prev
           );
           addToast({ type: 'success', title: 'Đã lưu thông tin thành viên vào Firestore.' });
         } catch (err) {
+          addToast({
+            type: 'error',
+            title: 'Chưa thể lưu hồ sơ vào Firestore.',
+            message: 'Vui lòng kiểm tra quyền truy cập hoặc kết nối mạng.',
+          });
           handleFirestoreError(err, OperationType.UPDATE, path);
         }
       } else if (member.provider === 'facebook' && facebookStatus.profile?.id) {

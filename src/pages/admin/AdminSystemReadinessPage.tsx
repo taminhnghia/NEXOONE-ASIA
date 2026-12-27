@@ -508,13 +508,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Commercial Activation Control Center V6.2.0 · NEXO ONE ASIA
+            <ShieldCheck className="w-4 h-4" /> Commercial Activation Control Center V6.3.0 · NEXO ONE ASIA
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V6.2.0 (6 nhóm A–F · Checklist A–K)
+            Trung tâm Kiểm tra Sẵn sàng V6.3.0 (6 nhóm A–F · Checklist A–K)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Trạng thái nghiệm thu: <strong>{health?.databaseState === 'READ_VERIFIED' ? 'DB_READ_VERIFIED — PENDING_LIVE_UAT' : 'IMPLEMENTED - BLOCKED_OWNER_ACTION'}</strong>. CI &amp; Emulator (G15): <strong>PASSED</strong> (cần chạy lại sau khi push V6.2.0). DB state: <span className="font-mono font-semibold">{health?.databaseState || 'NOT_CONFIGURED'}</span>.
+            Trạng thái nghiệm thu: <strong>{health?.databaseState === 'READ_VERIFIED' ? 'DB_READ_VERIFIED — PENDING_LIVE_UAT' : 'IMPLEMENTED - BLOCKED_OWNER_ACTION'}</strong>. CI &amp; Emulator (G15): <strong>PASSED</strong> (cần chạy lại sau khi push V6.3.0). DB state: <span className="font-mono font-semibold">{health?.databaseState || 'NOT_CONFIGURED'}</span>.
           </p>
         </div>
         <button

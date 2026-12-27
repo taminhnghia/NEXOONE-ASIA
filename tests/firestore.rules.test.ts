@@ -122,6 +122,24 @@ describe.skipIf(!HAS_EMULATOR)(
       );
     });
 
+    it('allows email/password provider member profile creation and self-update without role escalation', async () => {
+      const carol = getDb(
+        testEnv.authenticatedContext('carol', { email: 'carol@example.com', email_verified: false })
+      );
+      await assertSucceeds(
+        setDoc(doc(carol, 'users/carol'), makeMemberPayload('carol', 'carol@example.com', { provider: 'password' }))
+      );
+      await assertSucceeds(
+        updateDoc(doc(carol, 'users/carol'), { companyName: 'Carol Co', updatedAt: serverTimestamp() })
+      );
+      await assertFails(
+        updateDoc(doc(carol, 'users/carol'), { provider: 'google', updatedAt: serverTimestamp() })
+      );
+      await assertFails(
+        updateDoc(doc(carol, 'users/carol'), { role: 'admin', updatedAt: serverTimestamp() })
+      );
+    });
+
     it('blocks regular users from granting themselves /admins markers and allows verified super admin', async () => {
       const alice = getDb(
         testEnv.authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })

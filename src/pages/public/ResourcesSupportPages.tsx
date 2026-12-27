@@ -51,7 +51,11 @@ export const SupportCenterPage: React.FC = () => {
         </Link>
         <Link to="/status" className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF]">
           <h2 className="text-base font-bold text-[#081B33]">Trạng thái Hệ thống</h2>
-          <p className="text-xs text-[#667085] mt-1">Minh bạch tình trạng Demo Mode và các API tích hợp.</p>
+          <p className="text-xs text-[#667085] mt-1">
+            {CLIENT_ENV.isDemo
+              ? 'Minh bạch tình trạng Demo Mode và các API tích hợp.'
+              : 'Theo dõi trạng thái nền tảng, cơ sở dữ liệu và các tích hợp bên thứ ba.'}
+          </p>
         </Link>
       </div>
 
@@ -61,7 +65,9 @@ export const SupportCenterPage: React.FC = () => {
           {filtered.map((a) => (
             <Link key={a.id} to="/knowledge-base" className="block p-4 hover:bg-[#F7F9FC]">
               <p className="text-sm font-semibold text-[#101828]">{a.title}</p>
-              <p className="text-xs text-[#667085] mt-0.5">{a.category} · {a.views} lượt xem (demo)</p>
+              <p className="text-xs text-[#667085] mt-0.5">
+                {a.category} · {a.views} lượt xem{CLIENT_ENV.isDemo ? ' (demo)' : ''}
+              </p>
             </Link>
           ))}
         </div>
@@ -158,10 +164,25 @@ export const StatusPage: React.FC = () => {
       <div className="bg-white border border-[#E4E7EC] rounded-lg divide-y divide-[#E4E7EC]">
         <div className="p-4 flex items-center justify-between">
           <div>
-            <p className="text-sm font-semibold text-[#101828]">NEXO ONE Web Application & Demo Repository</p>
-            <p className="text-xs text-[#667085]">Lưu trữ localStorage trên trình duyệt của bạn (Demo Mode)</p>
+            <p className="text-sm font-semibold text-[#101828]">
+              {CLIENT_ENV.isDemo ? 'NEXO ONE Web Application & Demo Repository' : 'NEXO ONE Web Application'}
+            </p>
+            <p className="text-xs text-[#667085]">
+              {CLIENT_ENV.isDemo
+                ? 'Lưu trữ localStorage trên trình duyệt của bạn (Demo Mode)'
+                : `Chế độ vận hành: ${CLIENT_ENV.releaseChannel}`}
+            </p>
           </div>
-          <StatusText status="Active" label={CLIENT_ENV.isDemo ? 'Hoạt động (Demo)' : 'Hoạt động (Pre-Commercial)'} />
+          <StatusText
+            status="Active"
+            label={
+              CLIENT_ENV.isDemo
+                ? 'Hoạt động (Demo)'
+                : CLIENT_ENV.isCommercial
+                  ? 'Hoạt động (Commercial)'
+                  : 'Hoạt động (Pre-Commercial)'
+            }
+          />
         </div>
         {integrations.slice(0, 8).map((it) => (
           <div key={it.id} className="p-4 flex items-center justify-between gap-4">

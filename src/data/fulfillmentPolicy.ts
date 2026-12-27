@@ -1,5 +1,5 @@
 /**
- * NEXO ONE ASIA V6.2.0 — Canonical Service Fulfillment Policy Matrix
+ * NEXO ONE ASIA V6.3.0 — Canonical Service Fulfillment Policy Matrix
  * Explicitly distinguishes live automated fulfillment from manual fallback.
  * Never claims successful provisioning without verified provider confirmation.
  */

@@ -11,6 +11,7 @@ import { PageTransition, RouteLoadingFallback } from '../components/common/Motio
 import { useNexoStore } from '../stores/useNexoStore';
 import { useAuth } from '../contexts/AuthContext';
 import { ROLE_DEFINITIONS } from '../config/roles';
+import { CLIENT_ENV } from '../config/env';
 
 export interface PortalNavItem {
   label: string;
@@ -99,24 +100,45 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
             >
               Về trang chủ
             </Link>
-            <button
-              onClick={() =>
-                setActiveRole(
-                  area === 'super_admin'
-                    ? 'super_admin'
-                    : area === 'admin'
-                    ? 'admin'
-                    : area === 'workspace'
-                    ? 'sales_executive'
-                    : area === 'partner'
-                    ? 'partner'
-                    : 'org_owner'
-                )
-              }
-              className="px-4 py-2 text-sm font-medium text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
-            >
-              Chuyển vai trò phù hợp (Demo)
-            </button>
+            {CLIENT_ENV.showDemoRoleSwitcher ? (
+              <button
+                onClick={() =>
+                  setActiveRole(
+                    area === 'super_admin'
+                      ? 'super_admin'
+                      : area === 'admin'
+                      ? 'admin'
+                      : area === 'workspace'
+                      ? 'sales_executive'
+                      : area === 'partner'
+                      ? 'partner'
+                      : 'org_owner'
+                  )
+                }
+                className="px-4 py-2 text-sm font-medium text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+              >
+                Chuyển vai trò phù hợp (Demo)
+              </button>
+            ) : (
+              <>
+                <Link
+                  to="/auth/login"
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+                >
+                  Đăng nhập tài khoản phù hợp
+                </Link>
+                {(member || firebaseUser) && (
+                  <button
+                    type="button"
+                    disabled={sidebarLoggingOut}
+                    onClick={() => void handleSidebarLogout()}
+                    className="px-4 py-2 text-sm font-medium text-[#DC2626] border border-red-200 dark:border-red-900/50 rounded-md hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-60"
+                  >
+                    Đăng xuất
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>

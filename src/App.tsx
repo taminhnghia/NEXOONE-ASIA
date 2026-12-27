@@ -337,7 +337,9 @@ const RouteEffects: React.FC = () => {
       addToast({
         type: 'info',
         title: 'Đã ghi nhận mã giới thiệu đối tác',
-        message: `Mã ${cleanRef} sẽ được gắn vào đơn hàng Demo tiếp theo.`,
+        message: CLIENT_ENV.isDemo
+          ? `Mã ${cleanRef} sẽ được gắn vào đơn hàng Demo tiếp theo.`
+          : `Mã ${cleanRef} đã được lưu cho đơn hàng tiếp theo.`,
       });
     }
   }, [params, setReferralCode, addToast]);
@@ -441,7 +443,11 @@ export function App() {
               element={
                 <SimpleInfoPage
                   title="NEXO Academy"
-                  subtitle="Thư viện khóa học ngắn, playbook vận hành số và tài liệu đào tạo nội bộ cho doanh nghiệp SME. Nội dung khóa học đang ở trạng thái Demo/Roadmap."
+                  subtitle={
+                    CLIENT_ENV.isDemo
+                      ? 'Thư viện khóa học ngắn, playbook vận hành số và tài liệu đào tạo nội bộ cho doanh nghiệp SME. Nội dung khóa học đang ở trạng thái Demo/Roadmap.'
+                      : 'Thư viện khóa học ngắn, playbook vận hành số và tài liệu đào tạo nội bộ cho doanh nghiệp SME. Một số chuyên đề đang tiếp tục cập nhật.'
+                  }
                   ctaLabel="Xem Knowledge Base"
                   ctaTo="/knowledge-base"
                 />
@@ -477,7 +483,11 @@ export function App() {
               element={
                 <SimpleInfoPage
                   title="Về NEXO ONE"
-                  subtitle="NEXO ONE (NXO) là nền tảng All-in-One kết nối dịch vụ số, hạ tầng công nghệ, phần mềm SaaS, marketplace sản phẩm số và cổng vận hành doanh nghiệp trên một kiến trúc thống nhất. Phiên bản hiện tại là bản trình diễn Demo Mode chạy trực tiếp trên trình duyệt."
+                  subtitle={
+                    CLIENT_ENV.isDemo
+                      ? 'NEXO ONE (NXO) là nền tảng All-in-One kết nối dịch vụ số, hạ tầng công nghệ, phần mềm SaaS, marketplace sản phẩm số và cổng vận hành doanh nghiệp trên một kiến trúc thống nhất. Phiên bản hiện tại là bản trình diễn Demo Mode chạy trực tiếp trên trình duyệt.'
+                      : 'NEXO ONE (NXO) là nền tảng All-in-One kết nối dịch vụ số, hạ tầng công nghệ, phần mềm SaaS, marketplace sản phẩm số và cổng vận hành doanh nghiệp trên một kiến trúc thống nhất tại nexoone.asia.'
+                  }
                   ctaLabel="Khám phá hệ sinh thái"
                   ctaTo="/ecosystem"
                 />
@@ -488,7 +498,11 @@ export function App() {
               element={
                 <SimpleInfoPage
                   title="Tuyển dụng tại NEXO ONE"
-                  subtitle="Chúng tôi xây dựng đội ngũ kỹ sư, chuyên gia giải pháp doanh nghiệp và đội ngũ triển khai chuyển đổi số. Trang tuyển dụng hiện đang ở chế độ giới thiệu Demo."
+                  subtitle={
+                    CLIENT_ENV.isDemo
+                      ? 'Chúng tôi xây dựng đội ngũ kỹ sư, chuyên gia giải pháp doanh nghiệp và đội ngũ triển khai chuyển đổi số. Trang tuyển dụng hiện đang ở chế độ giới thiệu Demo.'
+                      : 'Chúng tôi xây dựng đội ngũ kỹ sư, chuyên gia giải pháp doanh nghiệp và đội ngũ triển khai chuyển đổi số. Vui lòng gửi hồ sơ qua trang Liên hệ.'
+                  }
                   ctaLabel="Liên hệ với chúng tôi"
                   ctaTo="/contact"
                 />

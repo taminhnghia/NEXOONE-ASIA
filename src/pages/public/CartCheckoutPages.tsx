@@ -215,11 +215,28 @@ export const CheckoutPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Stable idempotency key per checkout form session prevents duplicate orders on double-click/retry
-  const idempotencyKey = useMemo(
-    () => `ord-${Date.now()}-${billableItems.map((i) => `${i.productId}:${i.quantity}`).join('|').slice(0, 48)}`,
-    [billableItems.length]
+  // Stable idempotency key per cart configuration prevents duplicate orders on retry
+  // while generating a fresh key when cart items, plans, quantities, add-ons, or coupon change.
+  const cartSignature = useMemo(
+    () =>
+      `${billableItems
+        .map(
+          (i) =>
+            `${i.productId}:${i.planName || ''}:${i.billingCycle}:${i.quantity}:${i.selectedAddons
+              .map((a) => a.id)
+              .sort()
+              .join(',')}`
+        )
+        .join('|')}#${appliedCouponCode || ''}`,
+    [billableItems, appliedCouponCode]
   );
+  const idempotencyKey = useMemo(() => {
+    let hash = 5381;
+    for (let idx = 0; idx < cartSignature.length; idx += 1) {
+      hash = ((hash << 5) + hash + cartSignature.charCodeAt(idx)) >>> 0;
+    }
+    return `ord-${Date.now()}-${hash.toString(36)}`;
+  }, [cartSignature]);
 
   if (billableItems.length === 0) {
     return (
