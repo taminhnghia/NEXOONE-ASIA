@@ -572,6 +572,7 @@ export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
     industryDetail: 'Cà phê rang mộc Tây Nguyên, Thương mại điện tử & Xuất khẩu B2B',
     tagline: 'Khơi bản lĩnh. Đậm chất riêng.',
     liveUrl: 'https://roarcoffee.vn/',
+    thumbnailUrl: '/images/showcases/roarcoffee.png',
     summary: 'Website thương hiệu và cổng xuất khẩu B2B cho cà phê rang mộc Tây Nguyên nguyên chất: Rang Xay, Hạt Rang S18, Phin Giấy, Nhân Xanh 27 SKU (Natural, Honey, CBU) và Hòa Tan cao cấp.',
     highlights: [
       'Danh mục đa dòng sản phẩm: Rang Xay, Hạt Rang S18, Phin Giấy & Hòa Tan cao cấp',
@@ -591,6 +592,7 @@ export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
     industryDetail: 'Nhà hàng ẩm thực Malaysia đương đại, Đặt bàn & Giao hàng trực tuyến',
     tagline: 'Hương vị Malaysia. Trọn vẹn bản sắc.',
     liveUrl: 'https://malay-house.vercel.app/',
+    thumbnailUrl: '/images/showcases/malayhouse.jpg',
     summary: 'Website và hệ điều hành nhà hàng ẩm thực Malaysia hiện đại mang đậm bản sắc di sản: thực đơn đặc trưng động, đặt bàn thông minh, đặt món/giao hàng trực tuyến và Malay House 360.',
     highlights: [
       'Thực đơn đặc trưng động (Dynamic Menu) tôn vinh ẩm thực & văn hóa Malaysia đương đại',
@@ -598,6 +600,26 @@ export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
       'Tích hợp định hướng vận hành Malay House 360 cho đội ngũ nhà hàng',
     ],
     servicesUsed: ['Website Nhà hàng & F&B', 'Thực đơn động', 'Đặt bàn & Đặt món trực tuyến', 'Malay House 360'],
+    year: '2026',
+  },
+  {
+    id: 'REF-07',
+    code: 'REF-DOCMAC',
+    slug: 'docmac-design-creative-studio',
+    name: 'DOCMAC Design',
+    client: 'Độc Mác Design',
+    industryGroup: 'Thiết kế & Sáng tạo',
+    industryDetail: 'Branding, Bao bì, Minh họa Mỹ thuật truyền thống & Không gian Wabi-Sabi',
+    tagline: 'Gốc rễ văn hóa. Sáng tạo cho tương lai.',
+    liveUrl: 'https://docmac.vercel.app/',
+    thumbnailUrl: '/images/showcases/docmac.jpg',
+    summary: 'Studio sáng tạo độc lập tại TP. Hồ Chí Minh kết nối di sản văn hóa Việt Nam, mỹ thuật đương đại và thiết kế quốc tế — chuyên về Thương hiệu (Branding), Bao bì (Packaging), Minh họa vẽ tay và Không gian nội thất thương hiệu Wabi-Sabi.',
+    highlights: [
+      'Giao thoa giữa di sản văn hóa Việt Nam, mỹ thuật truyền thống và tư duy thiết kế quốc tế',
+      'Dịch vụ chuyên sâu: Nhận diện thương hiệu (Branding), Bao bì & Minh họa vẽ tay độc bản',
+      'Thiết kế không gian thương hiệu theo tinh thần tối giản Wabi-Sabi',
+    ],
+    servicesUsed: ['Website Creative Studio', 'Portfolio tương tác', 'Trưng bày dự án Branding & Packaging', 'Đa ngôn ngữ VI/EN'],
     year: '2026',
   },
 ];

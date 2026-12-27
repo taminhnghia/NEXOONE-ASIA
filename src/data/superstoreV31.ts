@@ -360,6 +360,7 @@ export const REF_PROJECT_CLASSIFICATION: Record<string, ShowcaseClassification> 
   'REF-04': 'CLIENT_PROJECT', // AGRI GROW
   'REF-05': 'CLIENT_PROJECT', // ROAR COFFEE®
   'REF-06': 'CLIENT_PROJECT', // Malay House
+  'REF-07': 'CLIENT_PROJECT', // DOCMAC Design
   'INT-ECO-11': 'INTERNAL_PRODUCT', // SOCIVI
 };
 
