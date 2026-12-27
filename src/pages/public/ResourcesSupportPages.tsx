@@ -443,16 +443,16 @@ export const PortfolioPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div key={industryFilter} className="grid grid-cols-1 md:grid-cols-2 gap-6 nexo-stagger-grid">
           {visibleRefs.map((ref) => (
-            <article key={ref.id} className="group bg-white border border-[#E4E7EC] rounded-xl overflow-hidden flex flex-col justify-between hover:border-[#155EEF] transition-colors shadow-[0_1px_2px_rgba(8,27,51,0.04)]">
+            <article key={ref.id} className="group bg-white border border-[#E4E7EC] rounded-xl overflow-hidden flex flex-col justify-between hover:border-[#155EEF] transition-colors shadow-[0_1px_2px_rgba(8,27,51,0.04)] nexo-card-lift">
               <div>
                 {ref.thumbnailUrl && (
                   <a
                     href={ref.liveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block relative aspect-[16/9] bg-[#F7F9FC] border-b border-[#E4E7EC] overflow-hidden"
+                    className="block relative aspect-[16/9] bg-[#F7F9FC] border-b border-[#E4E7EC] overflow-hidden nexo-shine-hover"
                     aria-label={`Mở website ${ref.name}`}
                   >
                     <LazyImage
@@ -460,7 +460,7 @@ export const PortfolioPage: React.FC = () => {
                       alt={`${ref.name} — ${ref.industryGroup}`}
                       referrerPolicy="no-referrer"
                       wrapperClassName="w-full h-full"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
                     />
                   </a>
                 )}

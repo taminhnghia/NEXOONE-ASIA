@@ -33,6 +33,7 @@ import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { DOMAIN_EXTENSIONS } from '../../utils/validators';
 import { formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
+import { LazyImage, ScrollReveal } from '../../components/common/MotionPrimitives';
 import { HeroBannerCarousel } from '../../components/home/HeroBannerCarousel';
 import {
   CLIENT_REFERENCE_PROJECTS,
@@ -103,12 +104,13 @@ const AccordionBlock: React.FC<AccordionBlockProps> = ({
   children,
 }) => {
   return (
-    <section
-      id={id}
-      className={`bg-white border rounded-xl transition-colors duration-200 overflow-hidden ${
-        isOpen ? 'border-[#155EEF]/50 shadow-[0_12px_32px_-20px_rgba(8,27,51,0.16)]' : 'border-[#E4E7EC] hover:border-[#C5D1E4]'
-      }`}
-    >
+    <ScrollReveal>
+      <section
+        id={id}
+        className={`bg-white border rounded-xl transition-all duration-300 overflow-hidden ${
+          isOpen ? 'border-[#155EEF]/50 shadow-[0_12px_32px_-20px_rgba(8,27,51,0.16)]' : 'border-[#E4E7EC] hover:border-[#C5D1E4] hover:shadow-[0_10px_24px_-18px_rgba(8,27,51,0.14)]'
+        }`}
+      >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3.5">
         <button
           type="button"
@@ -179,6 +181,7 @@ const AccordionBlock: React.FC<AccordionBlockProps> = ({
         </div>
       </div>
     </section>
+    </ScrollReveal>
   );
 };
 
@@ -337,7 +340,7 @@ export const HomePage: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap shrink-0 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap shrink-0 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 nexo-shine-hover"
                 >
                   <Search className="w-3.5 h-3.5" /> {h.searchBtn}
                 </button>
@@ -366,8 +369,17 @@ export const HomePage: React.FC = () => {
                   <Link
                     key={`${eco.id}-${idx}`}
                     to={`/ecosystem/${eco.slug}`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded text-[11px] font-medium text-[#081B33] hover:text-[#155EEF] transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded text-[11px] font-medium text-[#081B33] hover:text-[#155EEF] transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
                   >
+                    {eco.thumbnailUrl && (
+                      <img
+                        src={eco.thumbnailUrl}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="w-5 h-3.5 rounded-[2px] object-cover border border-[#E4E7EC] shrink-0"
+                      />
+                    )}
                     <span className="font-semibold">{eco.name}</span>
                     <span className="font-mono text-[#667085]">
                       {eco.publicWebsiteUrl?.replace(/^https?:\/\//, '').replace(/\/$/, '')}
@@ -508,21 +520,47 @@ export const HomePage: React.FC = () => {
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div key={ecoFilter} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 nexo-stagger-grid">
             {ecoFilteredList.map((eco) => (
-              <div key={eco.id} className="bg-white border border-[#E4E7EC] hover:border-[#155EEF]/60 rounded-lg p-3.5 flex flex-col justify-between">
+              <div
+                key={eco.id}
+                className="bg-white border border-[#E4E7EC] hover:border-[#155EEF]/60 rounded-lg overflow-hidden flex flex-col justify-between group nexo-card-lift"
+              >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-mono text-[#667085]">{eco.code}</span>
-                    <StatusText status={eco.status} />
-                  </div>
-                  <Link to={`/ecosystem/${eco.slug}`} className="block">
-                    <h3 className="text-sm font-bold text-[#081B33] hover:text-[#155EEF] mt-1">{eco.name}</h3>
+                  <Link
+                    to={`/ecosystem/${eco.slug}`}
+                    className="block relative aspect-[16/10] bg-gradient-to-br from-[#081B33] via-[#0F2A4A] to-[#155EEF]/80 border-b border-[#E4E7EC] overflow-hidden nexo-shine-hover"
+                  >
+                    {eco.thumbnailUrl ? (
+                      <LazyImage
+                        src={eco.thumbnailUrl}
+                        alt={`${eco.name} — ${eco.category}`}
+                        referrerPolicy="no-referrer"
+                        wrapperClassName="w-full h-full"
+                        className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center text-white">
+                        <span className="text-[10px] font-mono tracking-wider text-white/70">{eco.code}</span>
+                        <span className="text-sm font-bold mt-0.5">{eco.name}</span>
+                      </div>
+                    )}
                   </Link>
-                  <p className="text-[11px] font-medium text-[#155EEF]">{eco.category}</p>
-                  <p className="text-xs text-[#344054] mt-1.5 line-clamp-2 leading-relaxed">{eco.summary}</p>
+                  <div className="p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono text-[#667085] truncate">{eco.code}</span>
+                      <StatusText status={eco.status} />
+                    </div>
+                    <Link to={`/ecosystem/${eco.slug}`} className="block">
+                      <h3 className="text-sm font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors mt-0.5 truncate">
+                        {eco.name}
+                      </h3>
+                    </Link>
+                    <p className="text-[11px] font-medium text-[#155EEF] truncate">{eco.category}</p>
+                    <p className="text-[11px] text-[#475467] mt-1 line-clamp-2 leading-relaxed">{eco.summary}</p>
+                  </div>
                 </div>
-                <div className="mt-3 pt-2 border-t border-[#E4E7EC] flex items-center justify-between gap-2 text-xs">
+                <div className="px-3 py-2 border-t border-[#E4E7EC] flex items-center justify-between gap-2 text-[11px]">
                   {eco.publicWebsiteUrl && eco.publicWebsiteUrl.startsWith('https://') ? (
                     <a
                       href={eco.publicWebsiteUrl}
@@ -534,9 +572,9 @@ export const HomePage: React.FC = () => {
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
                   ) : (
-                    <span className="text-[11px] text-[#667085] truncate">{eco.billingModel}</span>
+                    <span className="text-[#667085] truncate">{eco.billingModel}</span>
                   )}
-                  <Link to={`/ecosystem/${eco.slug}`} className="font-semibold text-[#081B33] hover:text-[#155EEF] shrink-0">
+                  <Link to={`/ecosystem/${eco.slug}`} className="font-semibold text-[#081B33] hover:text-[#155EEF] shrink-0 transition-colors">
                     {h.detailLink}
                   </Link>
                 </div>

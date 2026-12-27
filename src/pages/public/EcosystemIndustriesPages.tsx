@@ -56,78 +56,80 @@ export const EcosystemPage: React.FC = () => {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {items.map((eco) => (
-          <div key={eco.id} className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden flex flex-col justify-between group">
-            <div>
-              {eco.thumbnailUrl && (
-                <Link to={`/ecosystem/${eco.slug}`} className="block aspect-[16/9] bg-[#081B33] border-b border-[#E4E7EC] overflow-hidden">
-                  <LazyImage
-                    src={eco.thumbnailUrl}
-                    alt={`${eco.name} — ${eco.category}`}
-                    referrerPolicy="no-referrer"
-                    wrapperClassName="w-full h-full"
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
+      <div key={statusFilter} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 nexo-stagger-grid">
+        {items.map((eco) => {
+          const safeUrl = getSafeHttpsUrl(eco.publicWebsiteUrl);
+          const host = safeUrl ? new URL(safeUrl).hostname : null;
+          return (
+            <div
+              key={eco.id}
+              className="bg-white border border-[#E4E7EC] hover:border-[#155EEF]/60 rounded-lg overflow-hidden flex flex-col justify-between group nexo-card-lift"
+            >
+              <div>
+                <Link
+                  to={`/ecosystem/${eco.slug}`}
+                  className="block relative aspect-[16/10] bg-gradient-to-br from-[#081B33] via-[#0F2A4A] to-[#155EEF]/80 border-b border-[#E4E7EC] overflow-hidden nexo-shine-hover"
+                >
+                  {eco.thumbnailUrl ? (
+                    <LazyImage
+                      src={eco.thumbnailUrl}
+                      alt={`${eco.name} — ${eco.category}`}
+                      referrerPolicy="no-referrer"
+                      wrapperClassName="w-full h-full"
+                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center text-white">
+                      <span className="text-[11px] font-mono tracking-wider text-white/70">{eco.code}</span>
+                      <span className="text-base font-bold mt-1">{eco.name}</span>
+                    </div>
+                  )}
                 </Link>
-              )}
-              <div className="p-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-mono text-[#667085]">{eco.code}</span>
-                <StatusText status={eco.status} />
+                <div className="p-3.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-mono text-[#667085] truncate">{eco.code}</span>
+                    <StatusText status={eco.status} />
+                  </div>
+                  <Link to={`/ecosystem/${eco.slug}`} className="block">
+                    <h2 className="text-[15px] font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors mt-1 truncate">
+                      {eco.name}
+                    </h2>
+                  </Link>
+                  <p className="text-[11px] font-medium text-[#155EEF] truncate">{eco.category}</p>
+                  <p className="text-xs text-[#475467] mt-1.5 line-clamp-2 leading-relaxed">{eco.summary}</p>
+                  <p className="text-[11px] text-[#667085] mt-2 truncate">
+                    API: {eco.apiEndpointConfigured ? 'ON' : 'Chưa kết nối'} · SSO: {eco.ssoConnected ? 'ON' : 'Chưa'}
+                  </p>
+                </div>
               </div>
-              <Link to={`/ecosystem/${eco.slug}`} className="block group">
-                <h2 className="text-xl font-bold text-[#081B33] group-hover:text-[#155EEF] mt-2">{eco.name}</h2>
-              </Link>
-              <p className="text-xs font-medium text-[#155EEF] mt-0.5">{eco.category} · {eco.market}</p>
-              <p className="text-sm text-[#344054] mt-3 leading-relaxed">{eco.summary}</p>
-              <div className="mt-4 pt-3 border-t border-[#E4E7EC] space-y-1.5 text-xs text-[#344054]">
-                <p><strong>Kết nối API:</strong> {eco.apiEndpointConfigured ? 'Đã cấu hình' : 'Chưa cấu hình (Integration Ready)'}</p>
-                <p><strong>SSO:</strong> {eco.ssoConnected ? 'Đã kết nối' : 'Chưa kết nối'}</p>
-                <p><strong>Chính sách giá:</strong> {eco.billingModel}</p>
-              </div>
-              <ul className="mt-4 space-y-1.5 text-xs text-[#344054]">
-                {eco.capabilities.slice(0, 3).map((f) => (
-                  <li key={f} className="flex items-start gap-1.5">
-                    <Check className="w-3.5 h-3.5 text-[#00B8A9] shrink-0 mt-0.5" />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
-              </div>
-            </div>
-            <div className="mx-6 mb-6 pt-4 border-t border-[#E4E7EC] flex items-center justify-between gap-2">
-              {(() => {
-                const safeUrl = getSafeHttpsUrl(eco.publicWebsiteUrl);
-                if (!safeUrl) {
-                  return <Link to={`/ecosystem/${eco.slug}`} className="text-[11px] font-semibold text-[#155EEF] hover:underline">Xem chi tiết →</Link>;
-                }
-                const host = new URL(safeUrl).hostname;
-                return (
+              <div className="mx-3.5 mb-3 pt-2.5 border-t border-[#E4E7EC] flex items-center justify-between gap-2 text-[11px]">
+                {safeUrl && host ? (
                   <a
                     href={safeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#155EEF] hover:underline truncate"
+                    className="inline-flex items-center gap-1 font-semibold text-[#155EEF] hover:underline truncate"
                   >
                     {host} <ExternalLink className="w-3 h-3 shrink-0" />
                   </a>
-                );
-              })()}
-              <Link
-                to={`/ecosystem/${eco.slug}`}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md shrink-0"
-              >
-                Hồ sơ sản phẩm <ArrowRight className="w-3 h-3" />
-              </Link>
+                ) : (
+                  <span className="text-[#667085] truncate">{eco.billingModel}</span>
+                )}
+                <Link
+                  to={`/ecosystem/${eco.slug}`}
+                  className="inline-flex items-center gap-1 font-semibold text-[#081B33] hover:text-[#155EEF] transition-colors shrink-0"
+                >
+                  Chi tiết <ArrowRight className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Link>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {db.ecosystemProducts.length > 0 && (
         <p className="text-[11px] text-[#667085]">
-          Ghi chú: Đã đồng bộ thông tin trạng thái với Integration Registry V2.0 ({INTEGRATION_REGISTRY.length} sản phẩm/nền tảng ứng viên; {db.ecosystemProducts.length} bản ghi legacy Demo).
+          Đã đồng bộ {INTEGRATION_REGISTRY.length} nền tảng với Integration Registry V2.0 ({db.ecosystemProducts.length} bản ghi catalog).
         </p>
       )}
     </div>

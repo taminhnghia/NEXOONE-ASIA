@@ -29,7 +29,7 @@ import {
 import { NexoLogo } from '../components/common/NexoLogo';
 import { GlobalSearchModal } from '../components/common/GlobalSearchModal';
 import { PWAInstallButton } from '../components/common/PWAInstallButton';
-import { PageTransition, RouteLoadingFallback } from '../components/common/MotionPrimitives';
+import { PageTransition, RouteLoadingFallback, ScrollProgressBar } from '../components/common/MotionPrimitives';
 import { MobilePublicNav } from '../components/layout/MobilePublicNav';
 import { useNexoStore } from '../stores/useNexoStore';
 import { useAuth } from '../contexts/AuthContext';
@@ -147,6 +147,8 @@ export const PublicLayout: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-[#F7F9FC] text-[#344054]">
       <GlobalSearchModal />
+
+      <ScrollProgressBar />
 
       {/* Tier 1: Compact Utility Top Bar */}
       <div className="no-print bg-[#081B33] text-slate-200 text-[11px]">

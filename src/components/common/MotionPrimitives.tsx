@@ -17,6 +17,41 @@ export const PageTransition: React.FC<{ children: React.ReactNode; className?: s
 };
 
 /**
+ * Thin GPU-accelerated reading/scroll progress bar pinned to the top edge of the viewport.
+ */
+export const ScrollProgressBar: React.FC = () => {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const update = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      setProgress(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  if (progress <= 0.005) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="no-print fixed top-0 inset-x-0 z-[110] h-[2.5px] pointer-events-none bg-transparent"
+    >
+      <div
+        className="h-full bg-gradient-to-r from-[#155EEF] via-[#2970FF] to-[#00B8A9] nexo-scroll-progress"
+        style={{ transform: `scaleX(${progress})` }}
+      />
+    </div>
+  );
+};
+
+/**
  * Lightweight, non-blocking top loading bar + clean skeleton shimmer shown while
  * lazy-loaded route chunks download.
  */
