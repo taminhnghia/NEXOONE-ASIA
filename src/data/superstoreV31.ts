@@ -121,11 +121,11 @@ export const SUPERSTORE_SOLUTION_GROUPS: SuperstoreSolutionGroup[] = [
     key: 'ecosystem',
     name: 'NEXO Ecosystem',
     shortLabel: 'Ecosystem',
-    tagline: '13 nền tảng chuyên biệt trong hệ sinh thái',
+    tagline: '18 nền tảng chuyên biệt trong hệ sinh thái',
     description: 'Danh mục các sản phẩm phần mềm độc lập liên kết định hướng qua NEXO ONE.',
     href: '/ecosystem',
     mappedCategorySlugs: [],
-    featuredKeywords: ['nexo erp', 'vinaoffice', 'nestra', 'ntrip', 'socivi', 'bizbox', 'vietsource', 'viecai', 'vista24', 'hochanh', 'imix'],
+    featuredKeywords: ['nexo erp', 'vinaoffice', 'nestra', 'ntrip', 'socivi', 'bizbox', 'vietsource', 'viecai', 'vista24', 'hochanh', 'imix', 'denhub', 'vivora', 'bakera', 'tim tech hub'],
   },
 ];
 
@@ -359,6 +359,7 @@ export const REF_PROJECT_CLASSIFICATION: Record<string, ShowcaseClassification> 
   'REF-03': 'CLIENT_PROJECT', // CUBIC Architecture & Interior
   'REF-04': 'CLIENT_PROJECT', // AGRI GROW
   'REF-05': 'CLIENT_PROJECT', // ROAR COFFEE®
+  'REF-06': 'CLIENT_PROJECT', // Malay House
   'INT-ECO-11': 'INTERNAL_PRODUCT', // SOCIVI
 };
 
