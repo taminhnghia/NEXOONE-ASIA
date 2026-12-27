@@ -18,6 +18,7 @@ import {
 import { useNexoStore } from '../../stores/useNexoStore';
 import { LazyImage } from '../../components/common/MotionPrimitives';
 import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
+import { NEXO_VISUALS } from '../../data/visualAssets';
 
 function statusBadgeClass(status: IntegrationStatus): string {
   switch (status) {
@@ -56,22 +57,29 @@ export const IntegrationRegistryPage: React.FC = () => {
       : INTEGRATION_REGISTRY.filter((i) => i.status === filterStatus);
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="relative overflow-hidden rounded-2xl bg-[#081B33] text-white p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <img
+          src={NEXO_VISUALS.cloudInfra}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-35 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/82 to-[#081B33]/40 pointer-events-none" />
+        <div className="relative z-10">
+          <p className="text-xs font-semibold text-[#00E5D1] inline-flex items-center gap-1.5">
             <Plug className="w-4 h-4" /> {ui.regEyebrow}
           </p>
-          <h1 className="text-3xl font-bold text-[#081B33] mt-1">
+          <h1 className="text-3xl font-bold text-white mt-1">
             {ui.regTitle}
           </h1>
-          <p className="text-sm text-[#667085] mt-1.5 max-w-2xl">
+          <p className="text-sm text-slate-200 mt-1.5 max-w-2xl leading-relaxed">
             {ui.regSubtitle}
           </p>
         </div>
         <Link
           to="/ecosystem"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-md self-start"
+          className="relative z-10 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#081B33] bg-white hover:bg-slate-100 rounded-md self-start whitespace-nowrap"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> {ui.backToEco}
         </Link>

@@ -13,6 +13,7 @@ import {
   getIntegrationStatusLabel,
 } from '../../data/ecosystemI18n';
 import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
+import { NEXO_VISUALS, SOLUTIONS_CARD_IMAGES } from '../../data/visualAssets';
 
 function getSafeHttpsUrl(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -35,18 +36,25 @@ export const EcosystemPage: React.FC = () => {
       : INTEGRATION_REGISTRY.filter((e) => e.status === statusFilter);
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-[#081B33]">{ui.ecoTitle}</h1>
-          <p className="text-sm text-[#667085] mt-1.5 max-w-2xl">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="relative overflow-hidden rounded-2xl bg-[#081B33] text-white p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <img
+          src={NEXO_VISUALS.ecosystemGrowth}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/78 to-[#081B33]/35 pointer-events-none" />
+        <div className="relative z-10">
+          <h1 className="text-3xl font-bold text-white">{ui.ecoTitle}</h1>
+          <p className="text-sm text-slate-200 mt-1.5 max-w-2xl leading-relaxed">
             {ui.ecoSubtitle}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="relative z-10 flex flex-wrap gap-2 items-center">
           <Link
             to="/integrations"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#155EEF] bg-[#EFF5FF] border border-blue-200 rounded-md hover:bg-blue-100"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#081B33] bg-white rounded-md hover:bg-slate-100 whitespace-nowrap"
           >
             <Plug className="w-3.5 h-3.5" /> {ui.registryBtn}
           </Link>
@@ -157,11 +165,18 @@ export const IndustriesPage: React.FC = () => {
       : INDUSTRY_SOLUTIONS_25.filter((i) => i.group === groupFilter);
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-[#081B33]">{ui.indTitle}</h1>
-          <p className="text-sm text-[#667085] mt-1.5">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="relative overflow-hidden rounded-2xl bg-[#081B33] text-white p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <img
+          src={NEXO_VISUALS.enterpriseErp}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/78 to-[#081B33]/35 pointer-events-none" />
+        <div className="relative z-10">
+          <h1 className="text-3xl font-bold text-white">{ui.indTitle}</h1>
+          <p className="text-sm text-slate-200 mt-1.5 max-w-2xl leading-relaxed">
             {ui.indSubtitle}
           </p>
         </div>
@@ -399,7 +414,7 @@ export const SolutionsPage: React.FC = () => {
         <h1 className="text-3xl font-bold text-[#081B33]">Giải pháp Toàn diện NEXO ONE</h1>
         <p className="text-sm text-[#667085] mt-1.5">Kết nối trọn vẹn hành trình từ khởi tạo thương hiệu, vận hành doanh nghiệp đến tăng trưởng và tự động hóa.</p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 nexo-stagger-grid">
         {[
           { title: 'Xây dựng nền tảng số', desc: 'Tên miền, Hosting NVMe, SSL, Email doanh nghiệp và Website chuẩn SEO.', to: '/services/domain-hosting' },
           { title: 'Quản trị doanh nghiệp (ERP)', desc: 'NEXO ERP, CRM, HRM, Kế toán, Kho và POS đa chi nhánh.', to: '/services/erp-business-solutions' },
@@ -408,13 +423,25 @@ export const SolutionsPage: React.FC = () => {
           { title: 'Giải pháp theo 25 ngành', desc: 'Lộ trình đóng gói sẵn cho F&B, Cà phê, Bán lẻ, BĐS, Sản xuất...', to: '/industries' },
           { title: 'Tự cấu hình & Báo giá', desc: 'Dùng AI Solution Advisor V2 hoặc Solution Builder 8 bước.', to: '/solution-builder' },
         ].map((item, i) => (
-          <Link key={item.title} to={item.to} className="bg-white border border-[#E4E7EC] rounded-lg p-6 hover:border-[#155EEF] transition-colors flex flex-col justify-between">
+          <Link key={item.title} to={item.to} className="group bg-white border border-[#E4E7EC] rounded-xl overflow-hidden hover:border-[#155EEF] transition-colors flex flex-col justify-between nexo-card-lift">
             <div>
-              <span className="text-xs font-mono text-[#155EEF]">0{i + 1}.</span>
-              <h2 className="text-lg font-bold text-[#081B33] mt-2">{item.title}</h2>
-              <p className="text-sm text-[#667085] mt-1.5">{item.desc}</p>
+              <div className="relative aspect-[16/10] bg-[#081B33] overflow-hidden nexo-shine-hover">
+                <LazyImage
+                  src={SOLUTIONS_CARD_IMAGES[i] || NEXO_VISUALS.superstoreHub}
+                  alt={item.title}
+                  referrerPolicy="no-referrer"
+                  wrapperClassName="w-full h-full"
+                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#081B33]/60 via-transparent to-transparent" />
+                <span className="absolute bottom-2.5 left-3.5 text-xs font-mono font-bold text-white/95">0{i + 1}.</span>
+              </div>
+              <div className="p-5 pb-2">
+                <h2 className="text-lg font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors">{item.title}</h2>
+                <p className="text-sm text-[#667085] mt-1.5">{item.desc}</p>
+              </div>
             </div>
-            <p className="text-xs font-semibold text-[#155EEF] mt-5 inline-flex items-center gap-1">Khám phá <ArrowRight className="w-3.5 h-3.5" /></p>
+            <p className="px-5 pb-5 pt-2 text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1">Khám phá <ArrowRight className="w-3.5 h-3.5" /></p>
           </Link>
         ))}
       </div>

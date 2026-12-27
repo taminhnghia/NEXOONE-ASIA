@@ -17,6 +17,7 @@ import {
 } from '../../data/ecosystemI18n';
 import { LazyImage } from '../../components/common/MotionPrimitives';
 import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
+import { NEXO_VISUALS } from '../../data/visualAssets';
 
 export const SupportCenterPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -379,13 +380,22 @@ export const PortfolioPage: React.FC = () => {
       : CLIENT_REFERENCE_PROJECTS.filter((p) => p.industryGroup === industryFilter);
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-10">
-      <div className="space-y-2">
-        <p className="text-xs font-semibold text-[#155EEF]">{ui.pfEyebrow}</p>
-        <h1 className="text-3xl font-bold text-[#081B33]">{ui.pfTitle}</h1>
-        <p className="text-sm text-[#667085] max-w-2xl">
-          {ui.pfSubtitle}
-        </p>
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-10">
+      <div className="relative overflow-hidden rounded-2xl bg-[#081B33] text-white p-6 sm:p-8 space-y-2">
+        <img
+          src={NEXO_VISUALS.webStudio}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/78 to-[#081B33]/35 pointer-events-none" />
+        <div className="relative z-10 space-y-2">
+          <p className="text-xs font-semibold text-[#00E5D1]">{ui.pfEyebrow}</p>
+          <h1 className="text-3xl font-bold text-white">{ui.pfTitle}</h1>
+          <p className="text-sm text-slate-200 max-w-2xl leading-relaxed">
+            {ui.pfSubtitle}
+          </p>
+        </div>
       </div>
 
       {/* SOCIVI Ecosystem Product Highlight */}

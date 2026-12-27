@@ -5,6 +5,7 @@ import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
 import { formatMoney, matchesSearch } from '../../utils/format';
 import { useDict } from '../../data/translations';
+import { getCategoryBannerImage } from '../../data/visualAssets';
 import type { Locale } from '../../types';
 
 const PAGE_COPY: Record<
@@ -267,17 +268,24 @@ export const ServicesPage: React.FC = () => {
         )}
       </nav>
 
-      {/* Compact Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-3.5 border-b border-[#E4E7EC]">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-[#081B33] tracking-tight truncate">
+      {/* Editorial Visual Header Banner */}
+      <div className="relative overflow-hidden rounded-xl bg-[#081B33] text-white px-5 py-5 sm:px-7 sm:py-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <img
+          src={getCategoryBannerImage(activeCategory?.slug)}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-45 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/78 to-[#081B33]/35 pointer-events-none" />
+        <div className="relative z-10 min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight truncate">
             {activeCategory
               ? locale === 'vi'
                 ? activeCategory.name
                 : activeCategory.nameEn || activeCategory.name
               : t.titleAll}
           </h1>
-          <p className="text-xs sm:text-sm text-[#667085] mt-0.5 line-clamp-1">
+          <p className="text-xs sm:text-sm text-slate-200 mt-1 line-clamp-2 max-w-2xl">
             {activeCategory
               ? activeCategory.description
               : t.subtitleAll.replace('{n}', String(filtered.length))}
@@ -286,7 +294,7 @@ export const ServicesPage: React.FC = () => {
         {db.compareIds.length > 0 && (
           <Link
             to="/compare"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] rounded-md whitespace-nowrap self-start sm:self-auto"
+            className="relative z-10 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#081B33] bg-white hover:bg-slate-100 rounded-md whitespace-nowrap self-start sm:self-auto"
           >
             <GitCompareArrows className="w-3.5 h-3.5" />
             {t.compareBtn} ({db.compareIds.length}/4)

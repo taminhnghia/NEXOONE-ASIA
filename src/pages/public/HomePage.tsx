@@ -56,6 +56,11 @@ import {
   getPackageCopy,
   getShowcaseClassificationLabel,
 } from '../../data/ecosystemI18n';
+import {
+  FEATURED_GALLERY_COPY,
+  NEXO_VISUALS,
+  SUPERSTORE_GROUP_IMAGES,
+} from '../../data/visualAssets';
 
 const GROUP_ICON_MAP: Record<SuperstoreGroupKey, React.FC<{ className?: string }>> = {
   infrastructure: Server,
@@ -407,15 +412,23 @@ export const HomePage: React.FC = () => {
 
       {/* 03. SLIM DOMAIN SEARCH BAR */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
-        <div className="bg-[#081B33] text-white rounded-xl px-4 sm:px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="shrink-0">
+        <div className="relative overflow-hidden bg-[#081B33] text-white rounded-xl px-4 sm:px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <img
+            src={NEXO_VISUALS.cloudInfra}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-25 pointer-events-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/85 to-[#081B33]/70 pointer-events-none" />
+          <div className="relative z-10 shrink-0">
             <p className="text-sm font-bold tracking-tight flex items-center gap-2">
               <Globe className="w-4 h-4 text-[#00B8A9]" />
               {h.domainBarTitle}
             </p>
             <p className="text-[11px] text-slate-300 mt-0.5">{h.domainBarSubtitle}</p>
           </div>
-          <form onSubmit={handleDomainSubmit} className="flex-1 max-w-2xl flex flex-col sm:flex-row gap-2">
+          <form onSubmit={handleDomainSubmit} className="relative z-10 flex-1 max-w-2xl flex flex-col sm:flex-row gap-2">
             <input
               value={domainInput}
               onChange={(e) => setDomainInput(e.target.value)}
@@ -457,23 +470,34 @@ export const HomePage: React.FC = () => {
             {dict.superstore.viewAll} <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 nexo-stagger-grid">
           {SUPERSTORE_SOLUTION_GROUPS.map((grp) => {
             const Icon = GROUP_ICON_MAP[grp.key] || Package;
             const locGrp = dict.superstore.groups[grp.key];
+            const groupImg = SUPERSTORE_GROUP_IMAGES[grp.key];
             return (
               <Link
                 key={grp.id}
                 to={grp.href}
-                className="group nexo-card-lift bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg p-3.5 flex flex-col justify-between gap-1.5"
+                className="group nexo-card-lift bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-xl overflow-hidden flex flex-col justify-between"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="w-7 h-7 rounded-md bg-[#EFF5FF] text-[#155EEF] group-hover:bg-[#155EEF] group-hover:text-white flex items-center justify-center transition-colors">
-                    <Icon className="w-3.5 h-3.5" />
-                  </span>
-                  <span className="text-[10px] font-mono text-[#667085]">{grp.order}</span>
+                <div className="relative aspect-[16/10] w-full bg-[#081B33] overflow-hidden nexo-shine-hover">
+                  <LazyImage
+                    src={groupImg}
+                    alt={locGrp.name}
+                    referrerPolicy="no-referrer"
+                    wrapperClassName="w-full h-full"
+                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.07]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#081B33]/75 via-[#081B33]/20 to-transparent" />
+                  <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                    <span className="w-7 h-7 rounded-md bg-white/90 text-[#081B33] group-hover:bg-[#155EEF] group-hover:text-white flex items-center justify-center transition-colors shadow-sm backdrop-blur-sm">
+                      <Icon className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="text-[10px] font-mono font-semibold text-white/90 drop-shadow-sm">{grp.order}</span>
+                  </div>
                 </div>
-                <div className="mt-1">
+                <div className="p-3">
                   <h3 className="text-xs sm:text-sm font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors truncate">
                     {locGrp.name}
                   </h3>
@@ -484,6 +508,57 @@ export const HomePage: React.FC = () => {
           })}
         </div>
       </section>
+
+      {/* 04B. VIBRANT FEATURED LIVE VISUAL GALLERY */}
+      <ScrollReveal>
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-2 mb-3">
+            <div>
+              <p className="text-[11px] font-mono font-semibold text-[#155EEF] uppercase tracking-wider">
+                {FEATURED_GALLERY_COPY[locale].eyebrow}
+              </p>
+              <h2 className="text-lg sm:text-xl font-bold text-[#081B33] tracking-tight">
+                {FEATURED_GALLERY_COPY[locale].heading}
+              </h2>
+              <p className="text-xs text-[#667085] mt-0.5">
+                {FEATURED_GALLERY_COPY[locale].subtitle}
+              </p>
+            </div>
+            <Link to="/portfolio" className="text-xs font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+              {FEATURED_GALLERY_COPY[locale].viewAll} <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 nexo-stagger-grid">
+            {showcaseItems.filter((it) => it.thumbnailUrl).slice(0, 8).map((item, idx) => (
+              <a
+                key={item.id}
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`group relative rounded-xl overflow-hidden bg-[#081B33] border border-[#E4E7EC] hover:border-[#155EEF] nexo-card-lift nexo-shine-hover ${
+                  idx === 0 ? 'col-span-2 aspect-[16/9] lg:aspect-[2/1]' : 'aspect-[16/10]'
+                } ${idx === 7 ? 'hidden sm:block lg:col-span-2 lg:aspect-[2/1]' : ''}`}
+              >
+                <LazyImage
+                  src={item.thumbnailUrl!}
+                  alt={`${item.name} — ${item.industry}`}
+                  referrerPolicy="no-referrer"
+                  wrapperClassName="w-full h-full"
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#081B33]/90 via-[#081B33]/25 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-3 sm:p-3.5 flex items-end justify-between gap-2 text-white">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-medium text-[#00E5D1] truncate">{item.industry}</p>
+                    <h3 className="text-xs sm:text-sm font-bold leading-snug truncate">{item.name}</h3>
+                  </div>
+                  <ExternalLink className="w-3.5 h-3.5 text-white/80 group-hover:text-white shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+              </a>
+            ))}
+          </div>
+        </section>
+      </ScrollReveal>
 
       {/* EXPANDABLE EXECUTIVE DIRECTORY */}
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 space-y-2.5">
@@ -772,7 +847,7 @@ export const HomePage: React.FC = () => {
           actionHref="/portfolio"
           actionLabel={p.showcase.action}
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 nexo-stagger-grid">
             {showcaseItems.map((item) => {
               const clsMeta = SHOWCASE_CLASSIFICATION_META[item.classification];
               return (
@@ -781,21 +856,38 @@ export const HomePage: React.FC = () => {
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg overflow-hidden flex flex-col justify-between transition-colors"
+                  className="group bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg overflow-hidden flex flex-col justify-between transition-colors nexo-card-lift"
                 >
-                  <div className="p-3.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-medium text-[#155EEF] truncate">{item.industry}</span>
-                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${clsMeta.badgeClass}`}>
-                        {getShowcaseClassificationLabel(item.classification, locale)}
-                      </span>
+                  <div>
+                    <div className="relative aspect-[16/10] bg-[#081B33] border-b border-[#E4E7EC] overflow-hidden nexo-shine-hover">
+                      {item.thumbnailUrl ? (
+                        <LazyImage
+                          src={item.thumbnailUrl}
+                          alt={`${item.name} — ${item.industry}`}
+                          referrerPolicy="no-referrer"
+                          wrapperClassName="w-full h-full"
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center p-3 text-white font-bold text-sm">
+                          {item.name}
+                        </div>
+                      )}
                     </div>
-                    <h3 className="text-sm font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors">
-                      {item.name}
-                    </h3>
-                    <p className="text-xs text-[#667085] line-clamp-2">{item.subtitle}</p>
+                    <div className="p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[#155EEF] truncate">{item.industry}</span>
+                        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${clsMeta.badgeClass}`}>
+                          {getShowcaseClassificationLabel(item.classification, locale)}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors truncate">
+                        {item.name}
+                      </h3>
+                      <p className="text-xs text-[#667085] line-clamp-2">{item.subtitle}</p>
+                    </div>
                   </div>
-                  <div className="px-3.5 py-2 border-t border-[#E4E7EC] bg-[#F7F9FC]/60 flex items-center justify-between text-[11px] font-mono text-[#475467]">
+                  <div className="px-3 py-2 border-t border-[#E4E7EC] bg-[#F7F9FC]/60 flex items-center justify-between text-[11px] font-mono text-[#475467]">
                     <span className="truncate">{item.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
                     <ExternalLink className="w-3 h-3 shrink-0 group-hover:text-[#155EEF]" />
                   </div>
@@ -1046,14 +1138,22 @@ export const HomePage: React.FC = () => {
       </div>
 
       {/* COMPACT DUAL ACTION CARDS (Partner + Solution Finder) */}
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <div className="bg-[#081B33] text-white rounded-xl p-5 flex flex-col justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-mono text-[#00B8A9] uppercase tracking-wider">{h.finderCard.eyebrow}</p>
-            <h2 className="text-lg font-bold mt-1">{h.finderCard.title}</h2>
-            <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">{h.finderCard.desc}</p>
+      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="relative overflow-hidden bg-[#081B33] text-white rounded-xl p-6 flex flex-col justify-between gap-5 min-h-[210px] group">
+          <img
+            src={NEXO_VISUALS.enterpriseErp}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-40 transition-transform duration-700 ease-out group-hover:scale-[1.05] pointer-events-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/82 to-[#081B33]/45 pointer-events-none" />
+          <div className="relative z-10">
+            <p className="text-[11px] font-mono text-[#00E5D1] uppercase tracking-wider">{h.finderCard.eyebrow}</p>
+            <h2 className="text-lg sm:text-xl font-bold mt-1">{h.finderCard.title}</h2>
+            <p className="text-xs sm:text-sm text-slate-200 mt-1.5 leading-relaxed max-w-md">{h.finderCard.desc}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="relative z-10 flex flex-wrap gap-2">
             <Link
               to="/ai-advisor"
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#081B33] bg-[#00B8A9] hover:bg-teal-300 rounded-md transition-colors"
@@ -1062,20 +1162,28 @@ export const HomePage: React.FC = () => {
             </Link>
             <Link
               to="/contact"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white border border-slate-600 hover:border-white rounded-md transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-sm rounded-md transition-colors"
             >
               {h.finderCard.secondaryCta}
             </Link>
           </div>
         </div>
 
-        <div className="bg-[#EFF5FF] border border-blue-200 rounded-xl p-5 flex flex-col justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-mono text-[#155EEF] uppercase tracking-wider">{h.partnerCard.eyebrow}</p>
-            <h2 className="text-lg font-bold text-[#081B33] mt-1">{h.partnerCard.title}</h2>
-            <p className="text-xs text-[#344054] mt-1.5 leading-relaxed">{h.partnerCard.desc}</p>
+        <div className="relative overflow-hidden bg-[#0F2A4A] text-white rounded-xl p-6 flex flex-col justify-between gap-5 min-h-[210px] group">
+          <img
+            src={NEXO_VISUALS.partnerHub}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-45 transition-transform duration-700 ease-out group-hover:scale-[1.05] pointer-events-none"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/92 via-[#0F2A4A]/78 to-[#155EEF]/45 pointer-events-none" />
+          <div className="relative z-10">
+            <p className="text-[11px] font-mono text-[#93C5FD] uppercase tracking-wider">{h.partnerCard.eyebrow}</p>
+            <h2 className="text-lg sm:text-xl font-bold text-white mt-1">{h.partnerCard.title}</h2>
+            <p className="text-xs sm:text-sm text-slate-200 mt-1.5 leading-relaxed max-w-md">{h.partnerCard.desc}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="relative z-10 flex flex-wrap gap-2">
             <Link
               to="/partners"
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md transition-colors"
@@ -1084,7 +1192,7 @@ export const HomePage: React.FC = () => {
             </Link>
             <Link
               to="/partner"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-md transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-sm rounded-md transition-colors"
             >
               {h.partnerCard.secondaryCta}
             </Link>
