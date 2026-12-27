@@ -61,6 +61,7 @@ import {
   NEXO_VISUALS,
   SUPERSTORE_GROUP_IMAGES,
 } from '../../data/visualAssets';
+import { getPackageTheme, INTERLINK_MICRO_COPY } from '../../data/packageThemes';
 
 const GROUP_ICON_MAP: Record<SuperstoreGroupKey, React.FC<{ className?: string }>> = {
   infrastructure: Server,
@@ -715,13 +716,13 @@ export const HomePage: React.FC = () => {
               {db.categories.filter((c) => c.isVisible).map((cat) => {
                 const Icon = CATEGORY_ICON_MAP[cat.icon] || Package;
                 const count = db.products.filter((pr) => pr.categoryId === cat.id && pr.isPublished).length;
+                const micro = INTERLINK_MICRO_COPY[locale];
                 return (
-                  <Link
+                  <div
                     key={cat.id}
-                    to={`/services/${cat.slug}`}
-                    className="group bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg p-3.5 transition-colors flex flex-col justify-between"
+                    className="group bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg p-3.5 transition-colors flex flex-col justify-between gap-2.5"
                   >
-                    <div>
+                    <Link to={`/services/${cat.slug}`} className="block">
                       <div className="flex items-center justify-between">
                         <Icon className="w-4 h-4 text-[#155EEF]" />
                         <span className="text-[11px] font-mono text-[#667085]">{count} {h.serviceUnitSuffix}</span>
@@ -730,8 +731,21 @@ export const HomePage: React.FC = () => {
                         {locale === 'vi' ? cat.name : cat.nameEn || cat.name}
                       </h3>
                       <p className="text-xs text-[#667085] mt-1 line-clamp-2">{cat.description}</p>
+                    </Link>
+                    <div className="pt-2 border-t border-[#E4E7EC] flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                      <Link to={`/services/${cat.slug}`} className="font-semibold text-[#155EEF] hover:underline">
+                        {micro.viewServices}
+                      </Link>
+                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                      <Link to="/solutions" className="text-[#475467] hover:text-[#155EEF] hover:underline">
+                        {micro.viewPackages}
+                      </Link>
+                      <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                      <Link to="/ecosystem" className="text-[#475467] hover:text-[#155EEF] hover:underline">
+                        {micro.viewEcosystem}
+                      </Link>
                     </div>
-                  </Link>
+                  </div>
                 );
               })}
             </div>
@@ -768,28 +782,61 @@ export const HomePage: React.FC = () => {
           actionLabel={p.packages.action}
         >
           <p className="text-xs text-[#475467] mb-3">{p.packages.notice}</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 nexo-stagger-grid">
             {BUSINESS_SOLUTION_PACKAGES_10.map((pkg) => {
               const pkgCopy = getPackageCopy(pkg, locale);
+              const theme = getPackageTheme(pkg.packageId);
+              const micro = INTERLINK_MICRO_COPY[locale];
+              const ecoLinks = pkg.recommendedEcosystemSlugs
+                .map((slug) => INTEGRATION_REGISTRY.find((e) => e.slug === slug))
+                .filter((e): e is NonNullable<typeof e> => Boolean(e))
+                .slice(0, 3);
               return (
               <div
                 key={pkg.packageId}
-                className="bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg p-3.5 flex flex-col justify-between gap-2.5 transition-colors"
+                className={`${theme.softBg} border border-[#E4E7EC] ${theme.borderHover} rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-200 nexo-card-lift`}
               >
                 <div>
-                  <span className="text-[10px] font-mono text-[#667085]">{pkg.packageId}</span>
-                  <h3 className="text-sm font-bold text-[#081B33] mt-0.5">{pkg.name}</h3>
-                  <p className="text-[11px] font-medium text-[#155EEF]">{pkgCopy.segment}</p>
-                  <p className="text-xs text-[#475467] mt-1.5 line-clamp-2 leading-relaxed">{pkgCopy.scopeSummary}</p>
-                  <p className="text-[11px] text-[#667085] mt-2">
-                    {h.includedLabel} <span className="font-mono">{pkg.includedProducts.length}</span> {h.coreItemsSuffix}
-                  </p>
+                  <div className={`bg-gradient-to-br ${theme.headerGradient} text-white p-3.5`}>
+                    <p className="text-[10px] font-mono text-white/80">{pkg.packageId}</p>
+                    <h3 className="text-sm font-bold leading-snug mt-0.5">{pkg.name}</h3>
+                    <p className="text-[11px] text-white/90 mt-0.5 truncate">{pkgCopy.segment}</p>
+                  </div>
+                  <div className="p-3.5 space-y-2.5">
+                    <p className="text-xs text-[#344054] line-clamp-3 leading-relaxed">{pkgCopy.scopeSummary}</p>
+                    <p className="text-[11px] text-[#667085]">
+                      {h.includedLabel} <span className="font-mono font-semibold text-[#081B33]">{pkg.includedProducts.length}</span> {h.coreItemsSuffix}
+                    </p>
+                    {ecoLinks.length > 0 && (
+                      <div className="pt-2 border-t border-black/5">
+                        <p className="text-[10px] font-semibold text-[#667085] mb-1">{micro.ecosystemLinksLabel}</p>
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+                          {ecoLinks.map((eco, i) => (
+                            <React.Fragment key={eco.slug}>
+                              {i > 0 && <span aria-hidden="true" className="text-[#CBD5E1]">·</span>}
+                              <Link
+                                to={`/ecosystem/${eco.slug}`}
+                                className={`font-semibold ${theme.accentText} hover:underline whitespace-nowrap`}
+                              >
+                                {eco.name}
+                              </Link>
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div className="pt-2 border-t border-[#E4E7EC] flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-semibold text-[#D97706]">{h.quoteOnlyLabel}</span>
+                <div className="px-3.5 py-2.5 border-t border-black/5 bg-white/75 flex items-center justify-between gap-2">
+                  <Link
+                    to={`/solution-builder?pkg=${encodeURIComponent(pkg.packageId)}`}
+                    className="text-[11px] font-semibold text-[#475467] hover:text-[#081B33] hover:underline whitespace-nowrap"
+                  >
+                    {micro.configureBtn}
+                  </Link>
                   <Link
                     to={`/quote?pkg=${encodeURIComponent(pkg.packageId)}`}
-                    className="text-[11px] font-semibold text-[#155EEF] hover:underline whitespace-nowrap"
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold text-white ${theme.ctaBg} ${theme.ctaHover} transition-colors whitespace-nowrap`}
                   >
                     {h.contactConsult}
                   </Link>

@@ -8,6 +8,7 @@ import { BUSINESS_SOLUTION_PACKAGES_10 } from '../../data/superstoreV31';
 import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { normalizeVietnamese } from '../../utils/vietnameseSearch';
 import { getEcosystemCopy, getPackageCopy } from '../../data/ecosystemI18n';
+import { getPackageTheme } from '../../data/packageThemes';
 import type { Locale } from '../../types';
 
 interface SmartInterlinkSectionProps {
@@ -255,18 +256,19 @@ export const SmartInterlinkSection: React.FC<SmartInterlinkSectionProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {packages.map(({ pkg }) => {
               const pkgCopy = getPackageCopy(pkg, locale);
+              const theme = getPackageTheme(pkg.packageId);
               return (
               <Link
                 key={pkg.packageId}
                 to={`/quote?pkg=${encodeURIComponent(pkg.packageId)}`}
-                className="group bg-[#081B33] text-white rounded-lg p-3.5 flex items-center justify-between gap-3 hover:bg-[#0f294a] transition-colors"
+                className={`group bg-gradient-to-br ${theme.headerGradient} text-white rounded-xl p-4 flex items-center justify-between gap-3 transition-transform duration-200 hover:-translate-y-0.5 shadow-sm`}
               >
                 <div className="min-w-0">
-                  <p className="text-[10px] font-mono text-[#00B8A9]">{pkg.packageId} · {pkgCopy.segment}</p>
+                  <p className="text-[10px] font-mono text-white/85">{pkg.packageId} · {pkgCopy.segment}</p>
                   <p className="text-sm font-bold truncate mt-0.5">{pkg.name}</p>
-                  <p className="text-[11px] text-slate-300 line-clamp-1 mt-0.5">{pkgCopy.scopeSummary}</p>
+                  <p className="text-[11px] text-white/85 line-clamp-1 mt-0.5">{pkgCopy.scopeSummary}</p>
                 </div>
-                <span className="text-[11px] font-semibold text-[#00B8A9] shrink-0 whitespace-nowrap inline-flex items-center gap-1">
+                <span className="text-[11px] font-semibold text-white shrink-0 whitespace-nowrap inline-flex items-center gap-1">
                   {t.quoteTag}
                   <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>

@@ -6,6 +6,7 @@ import { v11Actions } from '../../stores/useV11Store';
 import { formatMoney, matchesSearch } from '../../utils/format';
 import { useDict } from '../../data/translations';
 import { getCategoryBannerImage } from '../../data/visualAssets';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 import type { Locale } from '../../types';
 
 const PAGE_COPY: Record<
@@ -603,6 +604,14 @@ export const ServicesPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      <SmartInterlinkSection
+        contextText={
+          activeCategory
+            ? `${activeCategory.name} ${activeCategory.nameEn} ${activeCategory.slug} ${activeCategory.description}`
+            : 'domain hosting website erp crm ai automation marketing'
+        }
+      />
     </div>
   );
 };

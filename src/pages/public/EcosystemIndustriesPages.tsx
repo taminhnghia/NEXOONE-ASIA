@@ -11,7 +11,10 @@ import {
   getIndustryGroupLabel,
   getIndustryName,
   getIntegrationStatusLabel,
+  getPackageCopy,
 } from '../../data/ecosystemI18n';
+import { BUSINESS_SOLUTION_PACKAGES_10 } from '../../data/superstoreV31';
+import { getPackageTheme, getSolutionsCards, INTERLINK_MICRO_COPY } from '../../data/packageThemes';
 import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 import { NEXO_VISUALS, SOLUTIONS_CARD_IMAGES } from '../../data/visualAssets';
 
@@ -150,6 +153,11 @@ export const EcosystemPage: React.FC = () => {
           {ui.syncedNote(INTEGRATION_REGISTRY.length, db.ecosystemProducts.length)}
         </p>
       )}
+
+      <SmartInterlinkSection
+        contextText={statusFilter === 'ALL' ? 'erp software ai marketing website ecosystem' : statusFilter}
+        showEcosystem={false}
+      />
     </div>
   );
 };
@@ -220,6 +228,10 @@ export const IndustriesPage: React.FC = () => {
           </Link>
         ))}
       </div>
+
+      <SmartInterlinkSection
+        contextText={groupFilter === 'ALL' ? 'f&b retail hotel manufacturing education erp website marketing' : groupFilter}
+      />
     </div>
   );
 };
@@ -408,24 +420,34 @@ export const IndustryDetailPage: React.FC = () => {
 };
 
 export const SolutionsPage: React.FC = () => {
+  const locale = useNexoStore((s) => s.locale);
+  const micro = INTERLINK_MICRO_COPY[locale];
+  const solutionCards = getSolutionsCards(locale);
+
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-[#081B33]">Giải pháp Toàn diện NEXO ONE</h1>
-        <p className="text-sm text-[#667085] mt-1.5">Kết nối trọn vẹn hành trình từ khởi tạo thương hiệu, vận hành doanh nghiệp đến tăng trưởng và tự động hóa.</p>
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-10">
+      <div className="relative overflow-hidden rounded-2xl bg-[#081B33] text-white p-6 sm:p-8">
+        <img
+          src={NEXO_VISUALS.superstoreHub}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-40 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081B33]/95 via-[#081B33]/80 to-[#081B33]/35 pointer-events-none" />
+        <div className="relative z-10 max-w-2xl space-y-2">
+          <h1 className="text-3xl font-bold text-white">{micro.solutionsTitle}</h1>
+          <p className="text-sm text-slate-200 leading-relaxed">{micro.solutionsSubtitle}</p>
+        </div>
       </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 nexo-stagger-grid">
-        {[
-          { title: 'Xây dựng nền tảng số', desc: 'Tên miền, Hosting NVMe, SSL, Email doanh nghiệp và Website chuẩn SEO.', to: '/services/domain-hosting' },
-          { title: 'Quản trị doanh nghiệp (ERP)', desc: 'NEXO ERP, CRM, HRM, Kế toán, Kho và POS đa chi nhánh.', to: '/services/erp-business-solutions' },
-          { title: 'Tăng trưởng & Marketing', desc: 'Phòng Marketing thuê ngoài, SEO, Ads đa kênh và Content Calendar.', to: '/services/digital-marketing' },
-          { title: 'AI & Tự động hóa', desc: 'AI Chatbot, AI Sales Assistant và tự động hóa quy trình bằng n8n.', to: '/services/ai-automation' },
-          { title: 'Giải pháp theo 25 ngành', desc: 'Lộ trình đóng gói sẵn cho F&B, Cà phê, Bán lẻ, BĐS, Sản xuất...', to: '/industries' },
-          { title: 'Tự cấu hình & Báo giá', desc: 'Dùng AI Solution Advisor V2 hoặc Solution Builder 8 bước.', to: '/solution-builder' },
-        ].map((item, i) => (
-          <Link key={item.title} to={item.to} className="group bg-white border border-[#E4E7EC] rounded-xl overflow-hidden hover:border-[#155EEF] transition-colors flex flex-col justify-between nexo-card-lift">
+        {solutionCards.map((item, i) => (
+          <div
+            key={item.title}
+            className="group bg-white border border-[#E4E7EC] rounded-xl overflow-hidden hover:border-[#155EEF] transition-colors flex flex-col justify-between nexo-card-lift"
+          >
             <div>
-              <div className="relative aspect-[16/10] bg-[#081B33] overflow-hidden nexo-shine-hover">
+              <Link to={item.to} className="block relative aspect-[16/10] bg-[#081B33] overflow-hidden nexo-shine-hover">
                 <LazyImage
                   src={SOLUTIONS_CARD_IMAGES[i] || NEXO_VISUALS.superstoreHub}
                   alt={item.title}
@@ -433,18 +455,113 @@ export const SolutionsPage: React.FC = () => {
                   wrapperClassName="w-full h-full"
                   className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#081B33]/60 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#081B33]/65 via-transparent to-transparent" />
                 <span className="absolute bottom-2.5 left-3.5 text-xs font-mono font-bold text-white/95">0{i + 1}.</span>
-              </div>
-              <div className="p-5 pb-2">
-                <h2 className="text-lg font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors">{item.title}</h2>
-                <p className="text-sm text-[#667085] mt-1.5">{item.desc}</p>
+              </Link>
+              <div className="p-5 pb-3">
+                <Link to={item.to} className="block">
+                  <h2 className="text-lg font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors">{item.title}</h2>
+                </Link>
+                <p className="text-sm text-[#667085] mt-1.5 leading-relaxed">{item.desc}</p>
               </div>
             </div>
-            <p className="px-5 pb-5 pt-2 text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1">Khám phá <ArrowRight className="w-3.5 h-3.5" /></p>
-          </Link>
+            <div className="px-5 pb-5 pt-3 border-t border-[#E4E7EC] space-y-2.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                <span className="text-[#667085] font-medium">{micro.relatedLabel}</span>
+                {item.links.map((lk, idx) => (
+                  <React.Fragment key={lk.to}>
+                    {idx > 0 && <span aria-hidden="true" className="text-[#CBD5E1]">·</span>}
+                    <Link to={lk.to} className="font-semibold text-[#155EEF] hover:underline whitespace-nowrap">
+                      {lk.label}
+                    </Link>
+                  </React.Fragment>
+                ))}
+              </div>
+              <Link to={item.to} className="text-xs font-semibold text-[#081B33] hover:text-[#155EEF] inline-flex items-center gap-1">
+                {micro.solutionsExplore} <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
         ))}
       </div>
+
+      {/* Colorful 10 Business Solution Packages with Full Interlinks */}
+      <section id="solution-packages" className="space-y-4">
+        <div>
+          <p className="text-[11px] font-mono font-semibold text-[#155EEF] uppercase tracking-wider">
+            {micro.packagesSectionEyebrow}
+          </p>
+          <h2 className="text-2xl font-bold text-[#081B33] mt-0.5">{micro.packagesSectionTitle}</h2>
+          <p className="text-xs sm:text-sm text-[#667085] mt-1">{micro.packagesSectionSub}</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 nexo-stagger-grid">
+          {BUSINESS_SOLUTION_PACKAGES_10.map((pkg) => {
+            const pkgCopy = getPackageCopy(pkg, locale);
+            const theme = getPackageTheme(pkg.packageId);
+            const ecoLinks = pkg.recommendedEcosystemSlugs
+              .map((slug) => INTEGRATION_REGISTRY.find((e) => e.slug === slug))
+              .filter((e): e is NonNullable<typeof e> => Boolean(e))
+              .slice(0, 3);
+            return (
+              <div
+                key={pkg.packageId}
+                className={`${theme.softBg} border border-[#E4E7EC] ${theme.borderHover} rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-200 nexo-card-lift`}
+              >
+                <div>
+                  <div className={`bg-gradient-to-br ${theme.headerGradient} text-white p-4`}>
+                    <p className="text-[10px] font-mono text-white/80">{pkg.packageId}</p>
+                    <h3 className="text-base font-bold leading-snug mt-0.5">{pkg.name}</h3>
+                    <p className="text-[11px] text-white/90 mt-0.5 truncate">{pkgCopy.segment}</p>
+                  </div>
+                  <div className="p-4 space-y-2.5">
+                    <p className="text-xs text-[#344054] line-clamp-3 leading-relaxed">{pkgCopy.scopeSummary}</p>
+                    <p className="text-[11px] text-[#667085]">
+                      {micro.includedPrefix} <span className="font-mono font-semibold text-[#081B33]">{pkg.includedProducts.length}</span> {micro.includedSuffix}
+                    </p>
+                    {ecoLinks.length > 0 && (
+                      <div className="pt-2 border-t border-black/5">
+                        <p className="text-[10px] font-semibold text-[#667085] mb-1">{micro.ecosystemLinksLabel}</p>
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px]">
+                          {ecoLinks.map((eco, idx) => (
+                            <React.Fragment key={eco.slug}>
+                              {idx > 0 && <span aria-hidden="true" className="text-[#CBD5E1]">·</span>}
+                              <Link
+                                to={`/ecosystem/${eco.slug}`}
+                                className={`font-semibold ${theme.accentText} hover:underline whitespace-nowrap`}
+                              >
+                                {eco.name}
+                              </Link>
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="px-4 py-3 border-t border-black/5 bg-white/80 flex items-center justify-between gap-2">
+                  <Link
+                    to={`/solution-builder?pkg=${encodeURIComponent(pkg.packageId)}`}
+                    className="text-[11px] font-semibold text-[#475467] hover:text-[#081B33] hover:underline whitespace-nowrap"
+                  >
+                    {micro.configureBtn}
+                  </Link>
+                  <Link
+                    to={`/quote?pkg=${encodeURIComponent(pkg.packageId)}`}
+                    className={`px-3 py-1.5 rounded-md text-[11px] font-semibold text-white ${theme.ctaBg} ${theme.ctaHover} transition-colors whitespace-nowrap`}
+                  >
+                    {micro.consultBtn}
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <SmartInterlinkSection
+        contextText="domain hosting website erp crm ai automation marketing ecosystem"
+        showPackages={false}
+      />
     </div>
   );
 };
