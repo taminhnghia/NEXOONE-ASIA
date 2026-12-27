@@ -11,7 +11,7 @@ export function requireAdminDb(): Firestore {
     throw new AppError(
       503,
       'SERVER_DB_NOT_CONFIGURED',
-      'Cơ sở dữ liệu máy chủ (Firebase Admin SDK) chưa được cấu hình trên môi trường này. Vui lòng thiết lập FIREBASE_PROJECT_ID, FIREBASE_DATABASE_ID, FIREBASE_CLIENT_EMAIL và FIREBASE_PRIVATE_KEY trên server (hoặc FIREBASE_SERVICE_ACCOUNT_JSON).',
+      'Cơ sở dữ liệu máy chủ (Firebase Admin SDK) chưa được cấu hình trên môi trường này. Vui lòng thiết lập Firebase OIDC trên Vercel Production hoặc Service Account hợp lệ cho đúng database.',
       {
         databaseId: status.databaseId,
         credentialSource: status.credentialSource,

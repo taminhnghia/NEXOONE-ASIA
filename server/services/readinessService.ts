@@ -4,7 +4,7 @@ import {
   getServerPaymentFeatureFlags,
   isValidPayOsMerchantAccountNumber,
 } from '../envConfig.js';
-import { getFirebaseConfigStatus } from '../lib/firebaseConfig.js';
+import { getFirebaseConfigStatus, isFirebaseOidcRequested, FIREBASE_OIDC_ENV_VARS } from '../lib/firebaseConfig.js';
 import { probeSentryConfiguration, probeUpstashConnection, sendSafeSentryVerificationEvent } from '../lib/monitoring.js';
 import { isCronSecretConfigured, SCHEDULED_JOB_REGISTRY } from './automationScheduler.js';
 import {
@@ -151,6 +151,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
   const emailCfg = getEmailProviderConfig();
 
   const dbWarning =
+    fbStatus.projectMismatchWarning ||
     fbStatus.databaseMismatchWarning ||
     fbStatus.invalidJsonWarning ||
     fbStatus.invalidPrivateKeyWarning;
@@ -171,7 +172,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
         ? dbWarning
         : ints.firebaseAdminConfigured
           ? 'Cần xác minh READ_VERIFIED trên /api/health?probe=db và duyệt deploy live rules/indexes.'
-          : 'Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production.',
+          : 'Thiếu cấu hình xác thực Firebase máy chủ trên Vercel Production (OIDC hoặc Service Account).',
       verificationEvidence: dbWarning
         ? `DATABASE_WARNING: ${dbWarning}`
         : ints.firebaseAdminConfigured
@@ -179,9 +180,9 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
           : 'No server-side Firebase Admin credentials detected in runtime.',
       lastCheckedAt: checkedAt,
       responsibleRole: 'Platform Engineering / Super Admin',
-      requiredOwnerAction: 'Cấp FIREBASE_SERVICE_ACCOUNT_JSON + FIREBASE_DATABASE_ID đúng trên Vercel và duyệt deploy firestore.rules.',
-      blockingIssue: dbWarning || (ints.firebaseAdminConfigured ? 'Chưa có bằng chứng READ_VERIFIED live.' : 'Chưa cấu hình khóa Service Account.'),
-      recommendedResolution: 'Chạy /api/health?probe=db trên production sau khi nạp Service Account và bật Scheduled Backups/PITR.',
+      requiredOwnerAction: 'Cấu hình OIDC hoặc Service Account với quyền giới hạn đúng FIREBASE_DATABASE_ID; duyệt deploy firestore.rules.',
+      blockingIssue: dbWarning || (ints.firebaseAdminConfigured ? 'Chưa có bằng chứng READ_VERIFIED live.' : 'Chưa cấu hình xác thực Firebase máy chủ.'),
+      recommendedResolution: 'Chạy /api/health?probe=db sau khi cấu hình OIDC hoặc Service Account; kiểm tra sao lưu theo chính sách hiện hành.',
     },
     {
       gate: 'G17',
@@ -402,13 +403,15 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
   const checkedAt = cfg.checkedAt;
 
   const dbWarning =
+    fbStatus.projectMismatchWarning ||
     fbStatus.databaseMismatchWarning ||
     fbStatus.invalidJsonWarning ||
     fbStatus.invalidPrivateKeyWarning;
 
-  const fbAdminMissing = ints.firebaseAdminConfigured
-    ? []
-    : findMissingEnvVars(['FIREBASE_SERVICE_ACCOUNT_JSON']);
+  const fbAdminVars = isFirebaseOidcRequested()
+    ? [...FIREBASE_OIDC_ENV_VARS]
+    : ['FIREBASE_SERVICE_ACCOUNT_JSON'];
+  const fbAdminMissing = ints.firebaseAdminConfigured ? [] : findMissingEnvVars(fbAdminVars);
 
   const integrations: ReadinessIntegrationItem[] = [
     {
@@ -438,24 +441,24 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       name: 'Firebase Admin SDK (G16)',
       category: 'database',
       status: dbWarning ? 'FAILED' : ints.firebaseAdminConfigured ? 'PARTIAL' : 'BLOCKED_OWNER_ACTION',
-      requiredEnvVars: ['FIREBASE_SERVICE_ACCOUNT_JSON', 'FIREBASE_PROJECT_ID', 'FIREBASE_CLIENT_EMAIL', 'FIREBASE_PRIVATE_KEY'],
+      requiredEnvVars: fbAdminVars,
       missingEnvVars: fbAdminMissing,
       consoleUrl: `https://console.firebase.google.com/project/${fbStatus.projectId || 'aqueous-zephyr-v4cnq'}/settings/serviceaccounts/adminsdk`,
-      instructions: 'Cấp Service Account tối thiểu (roles/datastore.user) và dán 1 dòng JSON vào Vercel.',
+      instructions: 'Ưu tiên OIDC không dùng private key; chỉ cấp roles/datastore.user với điều kiện đúng database NEXO ONE.',
       stepsVi: [
-        'Mở Firebase Console → Project Settings → Service accounts → Generate new private key.',
-        'Đảm bảo service account có quyền Cloud Datastore User trên project hiện hành.',
-        'Lưu nội dung JSON vào biến môi trường FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production.',
+        'Thiết lập Google Cloud Workload Identity Federation giới hạn Vercel NEXO ONE Production.',
+        'Gắn service account riêng với Cloud Datastore User giới hạn đúng database.',
+        'Cấu hình FIREBASE_AUTH_MODE=oidc và các biến định danh GCP trên Vercel Production.' ,
         'Redeploy và bấm nút Kiểm tra kết nối an toàn để xác nhận READ_VERIFIED.',
       ],
       verificationResult: dbWarning
         ? dbWarning
         : ints.firebaseAdminConfigured
           ? 'Đã phát hiện biến môi trường Admin SDK; cần chạy probe đọc.'
-          : 'Chưa cấu hình khóa Service Account trên máy chủ.',
+          : 'Chưa cấu hình xác thực Firebase máy chủ.',
       lastCheckedAt: checkedAt,
       safeTestKey: 'firebase_admin',
-      ownerAction: 'Thêm FIREBASE_SERVICE_ACCOUNT_JSON lên Vercel Production.',
+      ownerAction: 'Kiểm tra cấu hình OIDC hoặc Service Account trên Vercel Production.',
       commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
@@ -880,7 +883,7 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
           testKey,
           ok: false,
           status: 'BLOCKED_OWNER_ACTION',
-          message: 'Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên máy chủ để thực hiện read probe.',
+          message: 'Thiếu cấu hình Firebase máy chủ hợp lệ để thực hiện read probe.',
           checkedAt,
         };
       }

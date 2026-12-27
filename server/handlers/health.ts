@@ -55,7 +55,7 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
     serverLogger.warn('health_invalid_firebase_json_env', { requestId });
   });
 
-  let databaseState: DatabaseRuntimeState = fbStatus.databaseMismatchWarning
+  let databaseState: DatabaseRuntimeState = (fbStatus.databaseMismatchWarning || fbStatus.projectMismatchWarning)
     ? 'DATABASE_MISMATCH'
     : fbStatus.canAccessFirestoreServerSide
       ? 'CONFIGURED_NOT_VERIFIED'
@@ -64,7 +64,7 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
   // Optional non-mutating live read probe when explicitly requested via ?probe=db.
   // Never writes commercial collections and never sets WRITE_VERIFIED.
   const shouldProbeDb = req.query?.probe === 'db';
-  if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide && !fbStatus.databaseMismatchWarning) {
+  if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide && !fbStatus.databaseMismatchWarning && !fbStatus.projectMismatchWarning) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const { getAdminDbAsync } = await import('../lib/firebaseAdmin.js');
@@ -75,7 +75,7 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
         await Promise.race([
           db.collection('_health_probe').limit(1).get(),
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('TIMEOUT')), DB_PROBE_TIMEOUT_MS);
+            timer = setTimeout(() => reject(new Error('TIMEOUT')), fbStatus.credentialSource === 'vercel_oidc' ? 5000 : DB_PROBE_TIMEOUT_MS);
           }),
         ]);
         databaseState = 'READ_VERIFIED';

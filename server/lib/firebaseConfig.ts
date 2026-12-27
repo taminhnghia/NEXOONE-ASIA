@@ -23,7 +23,7 @@ export interface FirebaseAdminConfigStatus {
   databaseId: string;
   expectedDatabaseId: string;
   hasServiceAccountCredentials: boolean;
-  credentialSource: 'service_account_json' | 'split_env_vars' | 'none';
+  credentialSource: 'service_account_json' | 'split_env_vars' | 'vercel_oidc' | 'none';
   canVerifyIdTokens: boolean;
   canAccessFirestoreServerSide: boolean;
   projectMismatchWarning: string | null;
@@ -141,9 +141,43 @@ export function parseServiceAccountFromEnv(onInvalidJson?: () => void): {
   };
 }
 
+export const FIREBASE_OIDC_ENV_VARS = [
+  'FIREBASE_AUTH_MODE', 'FIREBASE_PROJECT_ID', 'FIREBASE_DATABASE_ID',
+  'GCP_PROJECT_NUMBER', 'GCP_SERVICE_ACCOUNT_EMAIL',
+  'GCP_WORKLOAD_IDENTITY_POOL_ID', 'GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID',
+] as const;
+
+export function isFirebaseOidcRequested(): boolean {
+  return process.env.FIREBASE_AUTH_MODE?.trim() === 'oidc';
+}
+
+/** Only accept explicit, project-matched production configuration. Never fall back to a key when OIDC is selected. */
+export function getFirebaseOidcConfig() {
+  if (!isFirebaseOidcRequested() || process.env.VERCEL_ENV !== 'production') return null;
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim() ?? '';
+  const databaseId = process.env.FIREBASE_DATABASE_ID?.trim() ?? '';
+  const projectNumber = process.env.GCP_PROJECT_NUMBER?.trim() ?? '';
+  const serviceAccount = process.env.GCP_SERVICE_ACCOUNT_EMAIL?.trim() ?? '';
+  const poolId = process.env.GCP_WORKLOAD_IDENTITY_POOL_ID?.trim() ?? '';
+  const providerId = process.env.GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID?.trim() ?? '';
+  const applet = readAppletConfig();
+  if (!projectId || projectId !== (applet.projectId || 'aqueous-zephyr-v4cnq') ||
+      databaseId !== (applet.firestoreDatabaseId || EXPECTED_NAMED_DATABASE_ID) ||
+      !/^\d+$/.test(projectNumber) ||
+      !serviceAccount.endsWith('@' + projectId + '.iam.gserviceaccount.com') ||
+      !/^[a-z][a-z0-9-]{3,31}$/.test(poolId) ||
+      !/^[a-z][a-z0-9-]{3,31}$/.test(providerId) ||
+      FIREBASE_OIDC_ENV_VARS.some(name => isPlaceholder(process.env[name]))) return null;
+  return { projectId, databaseId, projectNumber, serviceAccount, poolId, providerId };
+}
+
 export function getFirebaseConfigStatus(onInvalidJson?: () => void): FirebaseAdminConfigStatus {
   const appletCfg = readAppletConfig();
-  const envCreds = parseServiceAccountFromEnv(onInvalidJson);
+  const oidcRequested = isFirebaseOidcRequested();
+  const oidc = getFirebaseOidcConfig();
+  const envCreds = oidcRequested
+    ? { account: null, source: 'none' as const, projectIdFromEnv: process.env.FIREBASE_PROJECT_ID?.trim() || null, invalidJsonWarning: null, invalidPrivateKeyWarning: null }
+    : parseServiceAccountFromEnv(onInvalidJson);
   const projectId = envCreds.projectIdFromEnv || appletCfg.projectId || null;
   const databaseId =
     (!isPlaceholder(process.env.FIREBASE_DATABASE_ID) ? process.env.FIREBASE_DATABASE_ID!.trim() : '') ||
@@ -167,9 +201,9 @@ export function getFirebaseConfigStatus(onInvalidJson?: () => void): FirebaseAdm
     databaseId,
     expectedDatabaseId,
     hasServiceAccountCredentials: Boolean(envCreds.account),
-    credentialSource: envCreds.source,
+    credentialSource: oidc ? 'vercel_oidc' : envCreds.source,
     canVerifyIdTokens: Boolean(projectId),
-    canAccessFirestoreServerSide: Boolean(envCreds.account && projectId),
+    canAccessFirestoreServerSide: Boolean((oidc || envCreds.account) && projectId && !projectMismatchWarning && !databaseMismatchWarning),
     projectMismatchWarning,
     databaseMismatchWarning,
     invalidJsonWarning: envCreds.invalidJsonWarning,

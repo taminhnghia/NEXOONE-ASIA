@@ -1,3 +1,4 @@
+import { getFirebaseConfigStatus, isFirebaseOidcRequested } from './lib/firebaseConfig.js';
 import {
   FEATURE_FLAG_REGISTRY,
   type FeatureFlagKey,
@@ -195,8 +196,9 @@ export function getServerIntegrationBooleans(): ServerIntegrationBooleans {
     companyBankConfigured: isConfiguredSecret(process.env.COMPANY_BANK_ACCOUNT),
     sentryConfigured: isConfiguredSecret(process.env.SENTRY_DSN),
     redisRateLimitConfigured: isConfiguredSecret(process.env.UPSTASH_REDIS_REST_URL),
-    firebaseAdminConfigured:
-      isConfiguredSecret(process.env.FIREBASE_SERVICE_ACCOUNT_JSON) ||
+    firebaseAdminConfigured: isFirebaseOidcRequested()
+      ? getFirebaseConfigStatus().canAccessFirestoreServerSide
+      : isConfiguredSecret(process.env.FIREBASE_SERVICE_ACCOUNT_JSON) ||
       (isConfiguredSecret(process.env.FIREBASE_PROJECT_ID) &&
         isConfiguredSecret(process.env.FIREBASE_CLIENT_EMAIL) &&
         isConfiguredSecret(process.env.FIREBASE_PRIVATE_KEY)),
