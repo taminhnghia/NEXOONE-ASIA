@@ -7,7 +7,7 @@ import partnerHubImg from '../assets/images/nexo_partner_hub_1798360888183.jpg';
 import superstoreHubImg from '../assets/images/hero_superstore_hub_1797996489437.jpg';
 import ecosystemGrowthImg from '../assets/images/hero_ecosystem_growth_1797996490547.jpg';
 import type { SuperstoreGroupKey } from './superstoreV31';
-import type { Locale } from './translations';
+import type { Locale } from '../types';
 
 export const NEXO_VISUALS = {
   cloudInfra: cloudInfraImg,

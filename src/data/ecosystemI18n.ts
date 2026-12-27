@@ -1,4 +1,4 @@
-import type { Locale } from './translations';
+import type { Locale } from '../types';
 import type {
   ClientReferenceProject,
   EcosystemIntegrationEntry,
