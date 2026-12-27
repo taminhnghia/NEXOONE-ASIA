@@ -4,7 +4,14 @@ import { ArrowRight, Check, ExternalLink, Plug } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { StatusText } from '../../components/common/StatusText';
 import { LazyImage } from '../../components/common/MotionPrimitives';
-import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY } from '../../data/ecosystemV2';
+import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY, type IntegrationStatus } from '../../data/ecosystemV2';
+import {
+  getEcosystemCopy,
+  getEcosystemUiCopy,
+  getIndustryGroupLabel,
+  getIndustryName,
+  getIntegrationStatusLabel,
+} from '../../data/ecosystemI18n';
 import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 function getSafeHttpsUrl(url: string | null | undefined): string | null {
@@ -19,7 +26,9 @@ function getSafeHttpsUrl(url: string | null | undefined): string | null {
 
 export const EcosystemPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const locale = useNexoStore((s) => s.locale);
+  const ui = getEcosystemUiCopy(locale);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | IntegrationStatus>('ALL');
   const items =
     statusFilter === 'ALL'
       ? INTEGRATION_REGISTRY
@@ -29,9 +38,9 @@ export const EcosystemPage: React.FC = () => {
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-[#081B33]">Hệ sinh thái NEXO ONE</h1>
+          <h1 className="text-3xl font-bold text-[#081B33]">{ui.ecoTitle}</h1>
           <p className="text-sm text-[#667085] mt-1.5 max-w-2xl">
-            NEXO ONE là dự án độc lập, đóng vai trò phân phối, tư vấn, triển khai và chăm sóc khách hàng. Các sản phẩm liên kết được thiết kế kết nối qua Integration Layer độc lập và hiển thị trung thực trạng thái tích hợp.
+            {ui.ecoSubtitle}
           </p>
         </div>
         <div className="flex flex-wrap gap-2 items-center">
@@ -39,25 +48,26 @@ export const EcosystemPage: React.FC = () => {
             to="/integrations"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#155EEF] bg-[#EFF5FF] border border-blue-200 rounded-md hover:bg-blue-100"
           >
-            <Plug className="w-3.5 h-3.5" /> Integration Registry
+            <Plug className="w-3.5 h-3.5" /> {ui.registryBtn}
           </Link>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5 p-1 bg-white border border-[#E4E7EC] rounded-lg w-fit">
-        {['ALL', 'External Link', 'Manual Fulfillment', 'Coming Soon', 'Draft'].map((st) => (
+        {(['ALL', 'External Link', 'Manual Fulfillment', 'Coming Soon', 'Draft'] as const).map((st) => (
           <button
             key={st}
             onClick={() => setStatusFilter(st)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md ${statusFilter === st ? 'bg-[#081B33] text-white' : 'text-[#344054]'}`}
           >
-            {st === 'ALL' ? `Tất cả (${INTEGRATION_REGISTRY.length})` : st}
+            {st === 'ALL' ? `${ui.all} (${INTEGRATION_REGISTRY.length})` : getIntegrationStatusLabel(st, locale)}
           </button>
         ))}
       </div>
 
       <div key={statusFilter} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 nexo-stagger-grid">
         {items.map((eco) => {
+          const ecoCopy = getEcosystemCopy(eco, locale);
           const safeUrl = getSafeHttpsUrl(eco.publicWebsiteUrl);
           const host = safeUrl ? new URL(safeUrl).hostname : null;
           return (
@@ -73,7 +83,7 @@ export const EcosystemPage: React.FC = () => {
                   {eco.thumbnailUrl ? (
                     <LazyImage
                       src={eco.thumbnailUrl}
-                      alt={`${eco.name} — ${eco.category}`}
+                      alt={`${eco.name} — ${ecoCopy.category}`}
                       referrerPolicy="no-referrer"
                       wrapperClassName="w-full h-full"
                       className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
@@ -88,17 +98,17 @@ export const EcosystemPage: React.FC = () => {
                 <div className="p-3.5">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="font-mono text-[#667085] truncate">{eco.code}</span>
-                    <StatusText status={eco.status} />
+                    <StatusText status={eco.status} label={getIntegrationStatusLabel(eco.status, locale)} />
                   </div>
                   <Link to={`/ecosystem/${eco.slug}`} className="block">
                     <h2 className="text-[15px] font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors mt-1 truncate">
                       {eco.name}
                     </h2>
                   </Link>
-                  <p className="text-[11px] font-medium text-[#155EEF] truncate">{eco.category}</p>
-                  <p className="text-xs text-[#475467] mt-1.5 line-clamp-2 leading-relaxed">{eco.summary}</p>
+                  <p className="text-[11px] font-medium text-[#155EEF] truncate">{ecoCopy.category}</p>
+                  <p className="text-xs text-[#475467] mt-1.5 line-clamp-2 leading-relaxed">{ecoCopy.summary}</p>
                   <p className="text-[11px] text-[#667085] mt-2 truncate">
-                    API: {eco.apiEndpointConfigured ? 'ON' : 'Chưa kết nối'} · SSO: {eco.ssoConnected ? 'ON' : 'Chưa'}
+                    {ui.apiLabel}: {eco.apiEndpointConfigured ? ui.on : ui.notConnected} · {ui.ssoLabel}: {eco.ssoConnected ? ui.on : ui.notConnectedShort}
                   </p>
                 </div>
               </div>
@@ -113,13 +123,13 @@ export const EcosystemPage: React.FC = () => {
                     {host} <ExternalLink className="w-3 h-3 shrink-0" />
                   </a>
                 ) : (
-                  <span className="text-[#667085] truncate">{eco.billingModel}</span>
+                  <span className="text-[#667085] truncate">{ecoCopy.billingModel}</span>
                 )}
                 <Link
                   to={`/ecosystem/${eco.slug}`}
                   className="inline-flex items-center gap-1 font-semibold text-[#081B33] hover:text-[#155EEF] transition-colors shrink-0"
                 >
-                  Chi tiết <ArrowRight className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  {ui.details} <ArrowRight className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </div>
             </div>
@@ -129,7 +139,7 @@ export const EcosystemPage: React.FC = () => {
 
       {db.ecosystemProducts.length > 0 && (
         <p className="text-[11px] text-[#667085]">
-          Đã đồng bộ {INTEGRATION_REGISTRY.length} nền tảng với Integration Registry V2.0 ({db.ecosystemProducts.length} bản ghi catalog).
+          {ui.syncedNote(INTEGRATION_REGISTRY.length, db.ecosystemProducts.length)}
         </p>
       )}
     </div>
@@ -137,6 +147,8 @@ export const EcosystemPage: React.FC = () => {
 };
 
 export const IndustriesPage: React.FC = () => {
+  const locale = useNexoStore((s) => s.locale);
+  const ui = getEcosystemUiCopy(locale);
   const [groupFilter, setGroupFilter] = useState('ALL');
   const groups = Array.from(new Set(INDUSTRY_SOLUTIONS_25.map((i) => i.group)));
   const items =
@@ -148,9 +160,9 @@ export const IndustriesPage: React.FC = () => {
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-[#081B33]">25 Giải pháp theo Ngành nghề (V2.0)</h1>
+          <h1 className="text-3xl font-bold text-[#081B33]">{ui.indTitle}</h1>
           <p className="text-sm text-[#667085] mt-1.5">
-            Bộ mẫu triển khai được phân tách riêng cho 25 ngành nghề phổ biến tại Việt Nam. Không gắn giá thương mại giả trước khi bảng giá được phê duyệt.
+            {ui.indSubtitle}
           </p>
         </div>
       </div>
@@ -162,7 +174,7 @@ export const IndustriesPage: React.FC = () => {
             groupFilter === 'ALL' ? 'bg-[#081B33] text-white border-[#081B33]' : 'bg-white text-[#344054] border-[#E4E7EC]'
           }`}
         >
-          Tất cả ({INDUSTRY_SOLUTIONS_25.length})
+          {ui.all} ({INDUSTRY_SOLUTIONS_25.length})
         </button>
         {groups.map((g) => (
           <button
@@ -172,7 +184,7 @@ export const IndustriesPage: React.FC = () => {
               groupFilter === g ? 'bg-[#081B33] text-white border-[#081B33]' : 'bg-white text-[#344054] border-[#E4E7EC]'
             }`}
           >
-            {g}
+            {getIndustryGroupLabel(g, locale)}
           </button>
         ))}
       </div>
@@ -185,11 +197,11 @@ export const IndustriesPage: React.FC = () => {
             className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors flex flex-col justify-between"
           >
             <div>
-              <span className="text-xs font-mono text-[#667085]">{ind.code} · {ind.group}</span>
-              <h2 className="text-base font-bold text-[#081B33] mt-1.5">{ind.name}</h2>
+              <span className="text-xs font-mono text-[#667085]">{ind.code} · {getIndustryGroupLabel(ind.group, locale)}</span>
+              <h2 className="text-base font-bold text-[#081B33] mt-1.5">{getIndustryName(ind, locale)}</h2>
               <p className="text-xs text-[#667085] mt-1.5 leading-relaxed">{ind.summary}</p>
             </div>
-            <p className="text-xs font-semibold text-[#155EEF] mt-4">Xem chi tiết →</p>
+            <p className="text-xs font-semibold text-[#155EEF] mt-4">{ui.indViewDetails}</p>
           </Link>
         ))}
       </div>

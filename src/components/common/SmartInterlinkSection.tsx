@@ -7,6 +7,7 @@ import { INTEGRATION_REGISTRY } from '../../data/ecosystemV2';
 import { BUSINESS_SOLUTION_PACKAGES_10 } from '../../data/superstoreV31';
 import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { normalizeVietnamese } from '../../utils/vietnameseSearch';
+import { getEcosystemCopy, getPackageCopy } from '../../data/ecosystemI18n';
 import type { Locale } from '../../types';
 
 interface SmartInterlinkSectionProps {
@@ -252,23 +253,26 @@ export const SmartInterlinkSection: React.FC<SmartInterlinkSectionProps> = ({
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {packages.map(({ pkg }) => (
+            {packages.map(({ pkg }) => {
+              const pkgCopy = getPackageCopy(pkg, locale);
+              return (
               <Link
                 key={pkg.packageId}
                 to={`/quote?pkg=${encodeURIComponent(pkg.packageId)}`}
                 className="group bg-[#081B33] text-white rounded-lg p-3.5 flex items-center justify-between gap-3 hover:bg-[#0f294a] transition-colors"
               >
                 <div className="min-w-0">
-                  <p className="text-[10px] font-mono text-[#00B8A9]">{pkg.packageId} · {pkg.segment}</p>
+                  <p className="text-[10px] font-mono text-[#00B8A9]">{pkg.packageId} · {pkgCopy.segment}</p>
                   <p className="text-sm font-bold truncate mt-0.5">{pkg.name}</p>
-                  <p className="text-[11px] text-slate-300 line-clamp-1 mt-0.5">{pkg.scopeSummary}</p>
+                  <p className="text-[11px] text-slate-300 line-clamp-1 mt-0.5">{pkgCopy.scopeSummary}</p>
                 </div>
                 <span className="text-[11px] font-semibold text-[#00B8A9] shrink-0 whitespace-nowrap inline-flex items-center gap-1">
                   {t.quoteTag}
                   <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </Link>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -321,7 +325,9 @@ export const SmartInterlinkSection: React.FC<SmartInterlinkSectionProps> = ({
                 </Link>
               </div>
               <div className="grid grid-cols-1 gap-2">
-                {ecosystems.map(({ e }) => (
+                {ecosystems.map(({ e }) => {
+                  const ecoCopy = getEcosystemCopy(e, locale);
+                  return (
                   <Link
                     key={e.id}
                     to={`/ecosystem/${e.slug}`}
@@ -329,11 +335,12 @@ export const SmartInterlinkSection: React.FC<SmartInterlinkSectionProps> = ({
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[#081B33] group-hover:text-[#155EEF] truncate">{e.name}</p>
-                      <p className="text-[11px] text-[#667085] line-clamp-1">{e.category} · {e.summary}</p>
+                      <p className="text-[11px] text-[#667085] line-clamp-1">{ecoCopy.category} · {ecoCopy.summary}</p>
                     </div>
                     <ArrowRight className="w-3.5 h-3.5 text-[#155EEF] shrink-0 transition-transform group-hover:translate-x-0.5" />
                   </Link>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

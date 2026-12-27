@@ -47,6 +47,15 @@ import {
   SUPERSTORE_SOLUTION_GROUPS,
   type SuperstoreGroupKey,
 } from '../../data/superstoreV31';
+import {
+  getClientRefCopy,
+  getEcosystemCopy,
+  getIndustryGroupLabel,
+  getIndustryName,
+  getIntegrationStatusLabel,
+  getPackageCopy,
+  getShowcaseClassificationLabel,
+} from '../../data/ecosystemI18n';
 
 const GROUP_ICON_MAP: Record<SuperstoreGroupKey, React.FC<{ className?: string }>> = {
   infrastructure: Server,
@@ -281,28 +290,32 @@ export const HomePage: React.FC = () => {
       url: string;
       classification: 'CLIENT_PROJECT' | 'INTERNAL_PRODUCT';
       thumbnailUrl?: string;
-    }> = CLIENT_REFERENCE_PROJECTS.map((r) => ({
-      id: r.id,
-      name: r.name,
-      subtitle: r.tagline,
-      industry: r.industryGroup,
-      url: r.liveUrl,
-      classification: REF_PROJECT_CLASSIFICATION[r.id] === 'INTERNAL_PRODUCT' ? 'INTERNAL_PRODUCT' : 'CLIENT_PROJECT',
-      thumbnailUrl: r.thumbnailUrl,
-    }));
+    }> = CLIENT_REFERENCE_PROJECTS.map((r) => {
+      const refCopy = getClientRefCopy(r, locale);
+      return {
+        id: r.id,
+        name: r.name,
+        subtitle: refCopy.tagline,
+        industry: refCopy.industryGroup,
+        url: r.liveUrl,
+        classification: REF_PROJECT_CLASSIFICATION[r.id] === 'INTERNAL_PRODUCT' ? 'INTERNAL_PRODUCT' : 'CLIENT_PROJECT',
+        thumbnailUrl: r.thumbnailUrl,
+      };
+    });
     if (sociviEntry && sociviEntry.publicWebsiteUrl) {
+      const sociviCopy = getEcosystemCopy(sociviEntry, locale);
       items.unshift({
         id: sociviEntry.id,
         name: sociviEntry.name,
         subtitle: 'AI Social Automation OS — Create. Automate. Publish. Convert.',
-        industry: sociviEntry.category,
+        industry: sociviCopy.category,
         url: sociviEntry.publicWebsiteUrl,
         classification: 'INTERNAL_PRODUCT',
         thumbnailUrl: sociviEntry.thumbnailUrl,
       });
     }
     return items;
-  }, []);
+  }, [locale]);
 
   const fmtCount = (tpl: string, vars: Record<string, string | number>) =>
     Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), tpl);
@@ -521,7 +534,9 @@ export const HomePage: React.FC = () => {
             ))}
           </div>
           <div key={ecoFilter} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 nexo-stagger-grid">
-            {ecoFilteredList.map((eco) => (
+            {ecoFilteredList.map((eco) => {
+              const ecoCopy = getEcosystemCopy(eco, locale);
+              return (
               <div
                 key={eco.id}
                 className="bg-white border border-[#E4E7EC] hover:border-[#155EEF]/60 rounded-lg overflow-hidden flex flex-col justify-between group nexo-card-lift"
@@ -534,7 +549,7 @@ export const HomePage: React.FC = () => {
                     {eco.thumbnailUrl ? (
                       <LazyImage
                         src={eco.thumbnailUrl}
-                        alt={`${eco.name} — ${eco.category}`}
+                        alt={`${eco.name} — ${ecoCopy.category}`}
                         referrerPolicy="no-referrer"
                         wrapperClassName="w-full h-full"
                         className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.06]"
@@ -549,15 +564,15 @@ export const HomePage: React.FC = () => {
                   <div className="p-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-mono text-[#667085] truncate">{eco.code}</span>
-                      <StatusText status={eco.status} />
+                      <StatusText status={eco.status} label={getIntegrationStatusLabel(eco.status, locale)} />
                     </div>
                     <Link to={`/ecosystem/${eco.slug}`} className="block">
                       <h3 className="text-sm font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors mt-0.5 truncate">
                         {eco.name}
                       </h3>
                     </Link>
-                    <p className="text-[11px] font-medium text-[#155EEF] truncate">{eco.category}</p>
-                    <p className="text-[11px] text-[#475467] mt-1 line-clamp-2 leading-relaxed">{eco.summary}</p>
+                    <p className="text-[11px] font-medium text-[#155EEF] truncate">{ecoCopy.category}</p>
+                    <p className="text-[11px] text-[#475467] mt-1 line-clamp-2 leading-relaxed">{ecoCopy.summary}</p>
                   </div>
                 </div>
                 <div className="px-3 py-2 border-t border-[#E4E7EC] flex items-center justify-between gap-2 text-[11px]">
@@ -572,14 +587,15 @@ export const HomePage: React.FC = () => {
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
                   ) : (
-                    <span className="text-[#667085] truncate">{eco.billingModel}</span>
+                    <span className="text-[#667085] truncate">{ecoCopy.billingModel}</span>
                   )}
                   <Link to={`/ecosystem/${eco.slug}`} className="font-semibold text-[#081B33] hover:text-[#155EEF] shrink-0 transition-colors">
                     {h.detailLink}
                   </Link>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </AccordionBlock>
 
@@ -678,7 +694,9 @@ export const HomePage: React.FC = () => {
         >
           <p className="text-xs text-[#475467] mb-3">{p.packages.notice}</p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            {BUSINESS_SOLUTION_PACKAGES_10.map((pkg) => (
+            {BUSINESS_SOLUTION_PACKAGES_10.map((pkg) => {
+              const pkgCopy = getPackageCopy(pkg, locale);
+              return (
               <div
                 key={pkg.packageId}
                 className="bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg p-3.5 flex flex-col justify-between gap-2.5 transition-colors"
@@ -686,8 +704,8 @@ export const HomePage: React.FC = () => {
                 <div>
                   <span className="text-[10px] font-mono text-[#667085]">{pkg.packageId}</span>
                   <h3 className="text-sm font-bold text-[#081B33] mt-0.5">{pkg.name}</h3>
-                  <p className="text-[11px] font-medium text-[#155EEF]">{pkg.segment}</p>
-                  <p className="text-xs text-[#475467] mt-1.5 line-clamp-2 leading-relaxed">{pkg.scopeSummary}</p>
+                  <p className="text-[11px] font-medium text-[#155EEF]">{pkgCopy.segment}</p>
+                  <p className="text-xs text-[#475467] mt-1.5 line-clamp-2 leading-relaxed">{pkgCopy.scopeSummary}</p>
                   <p className="text-[11px] text-[#667085] mt-2">
                     {h.includedLabel} <span className="font-mono">{pkg.includedProducts.length}</span> {h.coreItemsSuffix}
                   </p>
@@ -702,7 +720,8 @@ export const HomePage: React.FC = () => {
                   </Link>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </AccordionBlock>
 
@@ -730,9 +749,9 @@ export const HomePage: React.FC = () => {
               >
                 <div className="flex items-center justify-between gap-1 text-[10px] font-mono text-[#667085]">
                   <span>{ind.code}</span>
-                  <span className="truncate">{ind.group}</span>
+                  <span className="truncate">{getIndustryGroupLabel(ind.group, locale)}</span>
                 </div>
-                <p className="text-xs font-semibold text-[#081B33] mt-1">{ind.name}</p>
+                <p className="text-xs font-semibold text-[#081B33] mt-1">{getIndustryName(ind, locale)}</p>
               </Link>
             ))}
           </div>
@@ -767,8 +786,8 @@ export const HomePage: React.FC = () => {
                   <div className="p-3.5 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-medium text-[#155EEF] truncate">{item.industry}</span>
-                      <span className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border shrink-0 ${clsMeta.badgeClass}`}>
-                        {clsMeta.label}
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${clsMeta.badgeClass}`}>
+                        {getShowcaseClassificationLabel(item.classification, locale)}
                       </span>
                     </div>
                     <h3 className="text-sm font-bold text-[#081B33] group-hover:text-[#155EEF] transition-colors">

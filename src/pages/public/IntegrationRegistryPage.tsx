@@ -8,6 +8,14 @@ import {
   type EcosystemIntegrationEntry,
   type IntegrationStatus,
 } from '../../data/ecosystemV2';
+import {
+  getEcosystemCopy,
+  getEcosystemUiCopy,
+  getIndustryGroupLabel,
+  getIndustryName,
+  getIntegrationStatusLabel,
+} from '../../data/ecosystemI18n';
+import { useNexoStore } from '../../stores/useNexoStore';
 import { LazyImage } from '../../components/common/MotionPrimitives';
 import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
@@ -39,6 +47,8 @@ function getSafeHttpsUrl(url: string | null): string | null {
 }
 
 export const IntegrationRegistryPage: React.FC = () => {
+  const locale = useNexoStore((s) => s.locale);
+  const ui = getEcosystemUiCopy(locale);
   const [filterStatus, setFilterStatus] = useState<'ALL' | IntegrationStatus>('ALL');
   const rows =
     filterStatus === 'ALL'
@@ -50,28 +60,26 @@ export const IntegrationRegistryPage: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <Plug className="w-4 h-4" /> Integration Registry V2.0
+            <Plug className="w-4 h-4" /> {ui.regEyebrow}
           </p>
           <h1 className="text-3xl font-bold text-[#081B33] mt-1">
-            Danh bạ Kết nối Hệ sinh thái &amp; API
+            {ui.regTitle}
           </h1>
           <p className="text-sm text-[#667085] mt-1.5 max-w-2xl">
-            Hiển thị trung thực trạng thái tích hợp (API, SSO, External Link, Manual Fulfillment, Coming Soon) của từng nền tảng liên kết với NEXO ONE. Không có SSO hoặc API nào được đánh dấu &ldquo;đã kết nối&rdquo; khi chưa được kiểm chứng thật.
+            {ui.regSubtitle}
           </p>
         </div>
         <Link
           to="/ecosystem"
           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-md self-start"
         >
-          <ArrowLeft className="w-3.5 h-3.5" /> Về trang Hệ sinh thái
+          <ArrowLeft className="w-3.5 h-3.5" /> {ui.backToEco}
         </Link>
       </div>
 
       <div className="p-3.5 bg-[#EFF5FF] border border-blue-200 rounded-lg text-xs text-[#1E3A8A] flex items-start gap-2.5">
         <Info className="w-4 h-4 shrink-0 mt-0.5" />
-        <p>
-          Các ứng dụng hệ sinh thái vận hành độc lập. NEXO ONE không lưu mật khẩu chéo và không tự động cấp phát tài khoản cho đến khi Integration Layer được cấu hình khóa API chính thức.
-        </p>
+        <p>{ui.regNotice}</p>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -85,7 +93,7 @@ export const IntegrationRegistryPage: React.FC = () => {
                 : 'bg-white text-[#344054] border-[#E4E7EC] hover:border-[#155EEF]'
             }`}
           >
-            {st === 'ALL' ? `Tất cả (${INTEGRATION_REGISTRY.length})` : st}
+            {st === 'ALL' ? `${ui.all} (${INTEGRATION_REGISTRY.length})` : getIntegrationStatusLabel(st, locale)}
           </button>
         ))}
       </div>
@@ -94,51 +102,55 @@ export const IntegrationRegistryPage: React.FC = () => {
         <table className="w-full text-xs text-left min-w-[900px]">
           <thead className="bg-[#F7F9FC] border-b border-[#E4E7EC] text-[#667085]">
             <tr>
-              <th className="p-3.5">Sản phẩm / Mã</th>
-              <th className="p-3.5">Danh mục</th>
-              <th className="p-3.5">Trạng thái tích hợp</th>
-              <th className="p-3.5">API</th>
-              <th className="p-3.5">SSO</th>
-              <th className="p-3.5">Mô hình giá</th>
-              <th className="p-3.5 text-right">Hành động</th>
+              <th className="p-3.5">{ui.colProduct}</th>
+              <th className="p-3.5">{ui.colCategory}</th>
+              <th className="p-3.5">{ui.colStatus}</th>
+              <th className="p-3.5">{ui.apiLabel}</th>
+              <th className="p-3.5">{ui.ssoLabel}</th>
+              <th className="p-3.5">{ui.colBilling}</th>
+              <th className="p-3.5 text-right">{ui.colAction}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E4E7EC]">
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-8 text-center text-[#667085]">
-                  Không có sản phẩm nào đang ở trạng thái <strong>{filterStatus}</strong>.
+                  {ui.regEmptyPrefix}{' '}
+                  <strong>{filterStatus === 'ALL' ? ui.all : getIntegrationStatusLabel(filterStatus, locale)}</strong>.
                 </td>
               </tr>
             ) : (
-              rows.map((item) => (
-                <tr key={item.id} className="hover:bg-[#F7F9FC]/60">
-                  <td className="p-3.5">
-                    <Link to={`/ecosystem/${item.slug}`} className="font-bold text-[#081B33] hover:text-[#155EEF]">
-                      {item.name}
-                    </Link>
-                    <p className="font-mono text-[11px] text-[#667085]">{item.code}</p>
-                  </td>
-                  <td className="p-3.5 text-[#344054]">{item.category}</td>
-                  <td className="p-3.5">
-                    <span className={`inline-block px-2 py-0.5 border rounded text-[11px] font-semibold ${statusBadgeClass(item.status)}`}>
-                      {item.status}
-                    </span>
-                  </td>
-                  <td className="p-3.5 font-mono text-[#667085]">
-                    {item.apiEndpointConfigured ? 'Configured' : 'Not configured'}
-                  </td>
-                  <td className="p-3.5 font-mono text-[#667085]">
-                    {item.ssoConnected ? 'Connected' : 'Not connected'}
-                  </td>
-                  <td className="p-3.5 text-[#344054]">{item.billingModel}</td>
-                  <td className="p-3.5 text-right whitespace-nowrap">
-                    <Link to={`/ecosystem/${item.slug}`} className="text-[#155EEF] font-semibold hover:underline">
-                      Chi tiết →
-                    </Link>
-                  </td>
-                </tr>
-              ))
+              rows.map((item) => {
+                const copy = getEcosystemCopy(item, locale);
+                return (
+                  <tr key={item.id} className="hover:bg-[#F7F9FC]/60">
+                    <td className="p-3.5">
+                      <Link to={`/ecosystem/${item.slug}`} className="font-bold text-[#081B33] hover:text-[#155EEF]">
+                        {item.name}
+                      </Link>
+                      <p className="font-mono text-[11px] text-[#667085]">{item.code}</p>
+                    </td>
+                    <td className="p-3.5 text-[#344054]">{copy.category}</td>
+                    <td className="p-3.5">
+                      <span className={`inline-block px-2 py-0.5 border rounded text-[11px] font-semibold ${statusBadgeClass(item.status)}`}>
+                        {getIntegrationStatusLabel(item.status, locale)}
+                      </span>
+                    </td>
+                    <td className="p-3.5 font-mono text-[#667085]">
+                      {item.apiEndpointConfigured ? ui.configured : ui.notConfigured}
+                    </td>
+                    <td className="p-3.5 font-mono text-[#667085]">
+                      {item.ssoConnected ? ui.connected : ui.notConnected}
+                    </td>
+                    <td className="p-3.5 text-[#344054]">{copy.billingModel}</td>
+                    <td className="p-3.5 text-right whitespace-nowrap">
+                      <Link to={`/ecosystem/${item.slug}`} className="text-[#155EEF] font-semibold hover:underline">
+                        {ui.detailsArrow}
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
@@ -149,27 +161,30 @@ export const IntegrationRegistryPage: React.FC = () => {
 
 export const EcosystemDetailPage: React.FC = () => {
   const { slug } = useParams();
+  const locale = useNexoStore((s) => s.locale);
+  const ui = getEcosystemUiCopy(locale);
   const entry: EcosystemIntegrationEntry | undefined = INTEGRATION_REGISTRY.find((i) => i.slug === slug);
 
   if (!entry) {
     return (
       <div className="max-w-[760px] mx-auto px-4 sm:px-6 py-16 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-[#081B33]">404 — Không tìm thấy sản phẩm hệ sinh thái</h1>
+        <h1 className="text-2xl font-bold text-[#081B33]">{ui.notFoundTitle}</h1>
         <p className="text-sm text-[#667085]">
-          Đường dẫn <span className="font-mono">/ecosystem/{slug}</span> không tồn tại trong Integration Registry.
+          {ui.notFoundDescPrefix} <span className="font-mono">/ecosystem/{slug}</span> {ui.notFoundDescSuffix}
         </p>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
           <Link to="/ecosystem" className="px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">
-            Xem Hệ sinh thái
+            {ui.viewEcoBtn}
           </Link>
           <Link to="/integrations" className="px-4 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#E4E7EC] rounded-md">
-            Mở Integration Registry
+            {ui.openRegBtn}
           </Link>
         </div>
       </div>
     );
   }
 
+  const copy = getEcosystemCopy(entry, locale);
   const safeUrl = getSafeHttpsUrl(entry.publicWebsiteUrl);
   const relatedIndustries = INDUSTRY_SOLUTIONS_25.filter((ind) =>
     ind.linkedEcosystemSlugs.includes(entry.slug)
@@ -178,9 +193,9 @@ export const EcosystemDetailPage: React.FC = () => {
   return (
     <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="flex flex-wrap items-center gap-2 text-xs text-[#667085]">
-        <Link to="/ecosystem" className="text-[#155EEF] hover:underline">Hệ sinh thái</Link>
+        <Link to="/ecosystem" className="text-[#155EEF] hover:underline">{ui.ecoCrumb}</Link>
         <span>/</span>
-        <Link to="/integrations" className="text-[#155EEF] hover:underline">Integration Registry</Link>
+        <Link to="/integrations" className="text-[#155EEF] hover:underline">{ui.registryBtn}</Link>
         <span>/</span>
         <span className="font-mono text-[#081B33]">{entry.code}</span>
       </div>
@@ -190,7 +205,7 @@ export const EcosystemDetailPage: React.FC = () => {
           <div className="aspect-[16/9] max-h-[380px] w-full bg-[#081B33] border-b border-[#E4E7EC] overflow-hidden">
             <LazyImage
               src={entry.thumbnailUrl}
-              alt={`${entry.name} — ${entry.category}`}
+              alt={`${entry.name} — ${copy.category}`}
               referrerPolicy="no-referrer"
               wrapperClassName="w-full h-full"
               className="w-full h-full object-cover"
@@ -201,10 +216,10 @@ export const EcosystemDetailPage: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className={`inline-block px-2.5 py-0.5 border rounded text-xs font-semibold ${statusBadgeClass(entry.status)}`}>
-              {entry.status}
+              {getIntegrationStatusLabel(entry.status, locale)}
             </span>
             <h1 className="text-3xl font-bold text-[#081B33] mt-2">{entry.name}</h1>
-            <p className="text-sm text-[#155EEF] font-medium mt-1">{entry.category} · {entry.market}</p>
+            <p className="text-sm text-[#155EEF] font-medium mt-1">{copy.category} · {copy.market}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {safeUrl && (
@@ -214,44 +229,44 @@ export const EcosystemDetailPage: React.FC = () => {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#081B33] bg-[#F7F9FC] border border-[#E4E7EC] hover:border-[#155EEF] rounded-md"
               >
-                Mở website chính thức <ExternalLink className="w-3.5 h-3.5" />
+                {ui.openOfficialSite} <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
             <Link
               to={`/quote?product=${entry.slug}`}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
             >
-              Đăng ký tư vấn <ArrowRight className="w-3.5 h-3.5" />
+              {ui.requestConsult} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
 
-        <p className="text-sm text-[#344054] leading-relaxed">{entry.summary}</p>
+        <p className="text-sm text-[#344054] leading-relaxed">{copy.summary}</p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-[#E4E7EC] text-xs">
           <div className="p-3.5 bg-[#F7F9FC] rounded-md border border-[#E4E7EC]">
-            <p className="text-[#667085]">Kết nối API</p>
+            <p className="text-[#667085]">{ui.apiCardTitle}</p>
             <p className="font-bold text-[#081B33] mt-1 font-mono">
-              {entry.apiEndpointConfigured ? 'Đã cấu hình' : 'Chưa cấu hình'}
+              {entry.apiEndpointConfigured ? ui.configured : ui.notConfigured}
             </p>
           </div>
           <div className="p-3.5 bg-[#F7F9FC] rounded-md border border-[#E4E7EC]">
-            <p className="text-[#667085]">SSO / Single Sign-On</p>
+            <p className="text-[#667085]">{ui.ssoCardTitle}</p>
             <p className="font-bold text-[#081B33] mt-1 font-mono">
-              {entry.ssoConnected ? 'Đã kết nối' : 'Chưa kết nối'}
+              {entry.ssoConnected ? ui.connected : ui.notConnected}
             </p>
           </div>
           <div className="p-3.5 bg-[#F7F9FC] rounded-md border border-[#E4E7EC]">
-            <p className="text-[#667085]">Mô hình giá</p>
-            <p className="font-bold text-[#081B33] mt-1">{entry.billingModel}</p>
+            <p className="text-[#667085]">{ui.billingCardTitle}</p>
+            <p className="font-bold text-[#081B33] mt-1">{copy.billingModel}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
           <div>
-            <h2 className="text-sm font-bold text-[#081B33] mb-2.5">Phạm vi &amp; Năng lực dự kiến</h2>
+            <h2 className="text-sm font-bold text-[#081B33] mb-2.5">{ui.capabilitiesTitle}</h2>
             <ul className="space-y-2 text-xs text-[#344054]">
-              {entry.capabilities.map((cap) => (
+              {copy.capabilities.map((cap) => (
                 <li key={cap} className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#00B8A9] shrink-0 mt-0.5" />
                   <span>{cap}</span>
@@ -261,11 +276,11 @@ export const EcosystemDetailPage: React.FC = () => {
           </div>
           <div className="space-y-2 text-xs text-[#344054] bg-[#F7F9FC] p-4 rounded-md border border-[#E4E7EC]">
             <p className="font-bold text-[#081B33] inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-[#155EEF]" /> Ghi chú minh bạch V2.0
+              <ShieldCheck className="w-4 h-4 text-[#155EEF]" /> {ui.transparencyTitle}
             </p>
-            <p>{entry.commercialPriceNote}</p>
-            <p className="text-[#667085]"><strong>Đội phụ trách:</strong> {entry.ownerTeam}</p>
-            <p className="text-[#667085]"><strong>Xác minh gần nhất:</strong> {entry.lastVerifiedNote}</p>
+            <p>{copy.commercialPriceNote}</p>
+            <p className="text-[#667085]"><strong>{ui.ownerTeamLabel}</strong> {copy.ownerTeam}</p>
+            <p className="text-[#667085]"><strong>{ui.lastVerifiedLabel}</strong> {copy.lastVerifiedNote}</p>
           </div>
         </div>
         </div>
@@ -273,7 +288,7 @@ export const EcosystemDetailPage: React.FC = () => {
 
       {relatedIndustries.length > 0 && (
         <div className="space-y-3">
-          <h2 className="text-lg font-bold text-[#081B33]">Ngành nghề phù hợp ({relatedIndustries.length})</h2>
+          <h2 className="text-lg font-bold text-[#081B33]">{ui.relatedIndustriesTitle(relatedIndustries.length)}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {relatedIndustries.map((ind) => (
               <Link
@@ -281,8 +296,8 @@ export const EcosystemDetailPage: React.FC = () => {
                 to={`/industries/${ind.slug}`}
                 className="bg-white border border-[#E4E7EC] rounded-lg p-4 hover:border-[#155EEF] transition-colors"
               >
-                <p className="text-[11px] font-mono text-[#667085]">{ind.code} · {ind.group}</p>
-                <p className="text-sm font-bold text-[#081B33] mt-1">{ind.name}</p>
+                <p className="text-[11px] font-mono text-[#667085]">{ind.code} · {getIndustryGroupLabel(ind.group, locale)}</p>
+                <p className="text-sm font-bold text-[#081B33] mt-1">{getIndustryName(ind, locale)}</p>
                 <p className="text-xs text-[#667085] mt-1 line-clamp-2">{ind.summary}</p>
               </Link>
             ))}

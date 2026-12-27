@@ -10,6 +10,11 @@ import { StatusText } from '../../components/common/StatusText';
 import { CLIENT_ENV } from '../../config/env';
 import { CLIENT_REFERENCE_PROJECTS } from '../../data/ecosystemV2';
 import { REF_PROJECT_CLASSIFICATION, SHOWCASE_CLASSIFICATION_META } from '../../data/superstoreV31';
+import {
+  getClientRefCopy,
+  getEcosystemUiCopy,
+  getShowcaseClassificationLabel,
+} from '../../data/ecosystemI18n';
 import { LazyImage } from '../../components/common/MotionPrimitives';
 import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
@@ -356,22 +361,30 @@ export const BlogDetailPage: React.FC = () => {
 
 export const PortfolioPage: React.FC = () => {
   const allPortfolio = useNexoStore((s) => s.db.portfolioItems);
-  const [industryFilter, setIndustryFilter] = useState('Tất cả');
+  const locale = useNexoStore((s) => s.locale);
+  const ui = getEcosystemUiCopy(locale);
+  const [industryFilter, setIndustryFilter] = useState('ALL');
 
   const demoItems = allPortfolio.filter((pt) => pt.isDemo);
-  const industryGroups = ['Tất cả', ...Array.from(new Set(CLIENT_REFERENCE_PROJECTS.map((p) => p.industryGroup)))];
+  const industryKeys = Array.from(new Set(CLIENT_REFERENCE_PROJECTS.map((p) => p.industryGroup)));
+  const industryLabelByKey = new Map<string, string>();
+  for (const ref of CLIENT_REFERENCE_PROJECTS) {
+    if (!industryLabelByKey.has(ref.industryGroup)) {
+      industryLabelByKey.set(ref.industryGroup, getClientRefCopy(ref, locale).industryGroup);
+    }
+  }
   const visibleRefs =
-    industryFilter === 'Tất cả'
+    industryFilter === 'ALL'
       ? CLIENT_REFERENCE_PROJECTS
       : CLIENT_REFERENCE_PROJECTS.filter((p) => p.industryGroup === industryFilter);
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-10">
       <div className="space-y-2">
-        <p className="text-xs font-semibold text-[#155EEF]">Portfolio &amp; Dự án tham khảo</p>
-        <h1 className="text-3xl font-bold text-[#081B33]">Dự án triển khai cho khách hàng &amp; Hệ sinh thái</h1>
+        <p className="text-xs font-semibold text-[#155EEF]">{ui.pfEyebrow}</p>
+        <h1 className="text-3xl font-bold text-[#081B33]">{ui.pfTitle}</h1>
         <p className="text-sm text-[#667085] max-w-2xl">
-          Các website &amp; nền tảng thực tế đã triển khai theo từng ngành nghề, tách biệt rõ với kịch bản minh họa mẫu (DEMO).
+          {ui.pfSubtitle}
         </p>
       </div>
 
@@ -389,14 +402,14 @@ export const PortfolioPage: React.FC = () => {
         <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[11px] font-mono uppercase tracking-wider text-[#00B8A9]">Sản phẩm trong Hệ sinh thái · AI Social Automation OS</p>
-              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-400/30">
-                {SHOWCASE_CLASSIFICATION_META.INTERNAL_PRODUCT.label}
+              <p className="text-[11px] font-mono uppercase tracking-wider text-[#00B8A9]">{ui.pfSociviEyebrow}</p>
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-400/30">
+                {getShowcaseClassificationLabel('INTERNAL_PRODUCT', locale)}
               </span>
             </div>
             <h2 className="text-2xl font-bold">SOCIVI — Create. Automate. Publish. Convert.</h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Studio Nội dung AI (1 Brief → 6 định dạng đa kênh), Voice AI song ngữ Việt–Anh, lịch đăng Fanpage/TikTok/Zalo, CRM/Sổ đơn và báo cáo ROI.
+              {ui.pfSociviDesc}
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -404,7 +417,7 @@ export const PortfolioPage: React.FC = () => {
               to="/ecosystem/socivi"
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-white text-[#081B33] rounded-md hover:bg-slate-100"
             >
-              Hồ sơ sản phẩm <ArrowRight className="w-3.5 h-3.5" />
+              {ui.pfSociviProfileBtn} <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <a
               href="https://socivi.vercel.app/"
@@ -412,7 +425,7 @@ export const PortfolioPage: React.FC = () => {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#155EEF] text-white rounded-md hover:bg-[#2970FF]"
             >
-              Mở socivi.vercel.app <ExternalLink className="w-3.5 h-3.5" />
+              {ui.pfSociviOpenBtn} <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
         </div>
@@ -422,29 +435,43 @@ export const PortfolioPage: React.FC = () => {
       <section className="space-y-5">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-[#081B33]">Dự án tham khảo theo ngành nghề ({CLIENT_REFERENCE_PROJECTS.length})</h2>
-            <p className="text-xs text-[#667085] mt-1">Thông tin mô tả được kiểm tra trực tiếp từ từng website đang hoạt động.</p>
+            <h2 className="text-2xl font-bold text-[#081B33]">{ui.pfRefsHeading(CLIENT_REFERENCE_PROJECTS.length)}</h2>
+            <p className="text-xs text-[#667085] mt-1">{ui.pfRefsSub}</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {industryGroups.map((ind) => (
+            <button
+              type="button"
+              onClick={() => setIndustryFilter('ALL')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+                industryFilter === 'ALL'
+                  ? 'bg-[#081B33] text-white border-[#081B33]'
+                  : 'bg-white text-[#344054] border-[#E4E7EC] hover:border-[#155EEF]'
+              }`}
+            >
+              {ui.all}
+            </button>
+            {industryKeys.map((key) => (
               <button
-                key={ind}
+                key={key}
                 type="button"
-                onClick={() => setIndustryFilter(ind)}
+                onClick={() => setIndustryFilter(key)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
-                  industryFilter === ind
+                  industryFilter === key
                     ? 'bg-[#081B33] text-white border-[#081B33]'
                     : 'bg-white text-[#344054] border-[#E4E7EC] hover:border-[#155EEF]'
                 }`}
               >
-                {ind}
+                {industryLabelByKey.get(key) || key}
               </button>
             ))}
           </div>
         </div>
 
         <div key={industryFilter} className="grid grid-cols-1 md:grid-cols-2 gap-6 nexo-stagger-grid">
-          {visibleRefs.map((ref) => (
+          {visibleRefs.map((ref) => {
+            const refCopy = getClientRefCopy(ref, locale);
+            const clsKind = REF_PROJECT_CLASSIFICATION[ref.id] || 'CLIENT_PROJECT';
+            return (
             <article key={ref.id} className="group bg-white border border-[#E4E7EC] rounded-xl overflow-hidden flex flex-col justify-between hover:border-[#155EEF] transition-colors shadow-[0_1px_2px_rgba(8,27,51,0.04)] nexo-card-lift">
               <div>
                 {ref.thumbnailUrl && (
@@ -453,11 +480,11 @@ export const PortfolioPage: React.FC = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block relative aspect-[16/9] bg-[#F7F9FC] border-b border-[#E4E7EC] overflow-hidden nexo-shine-hover"
-                    aria-label={`Mở website ${ref.name}`}
+                    aria-label={ui.pfOpenWebsiteAria(ref.name)}
                   >
                     <LazyImage
                       src={ref.thumbnailUrl}
-                      alt={`${ref.name} — ${ref.industryGroup}`}
+                      alt={`${ref.name} — ${refCopy.industryGroup}`}
                       referrerPolicy="no-referrer"
                       wrapperClassName="w-full h-full"
                       className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
@@ -466,25 +493,25 @@ export const PortfolioPage: React.FC = () => {
                 )}
                 <div className="p-6 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-[#155EEF]">{ref.industryGroup}</span>
+                    <span className="text-[11px] font-semibold text-[#155EEF]">{refCopy.industryGroup}</span>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
-                          SHOWCASE_CLASSIFICATION_META[REF_PROJECT_CLASSIFICATION[ref.id] || 'CLIENT_PROJECT'].badgeClass
+                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                          SHOWCASE_CLASSIFICATION_META[clsKind].badgeClass
                         }`}
                       >
-                        {SHOWCASE_CLASSIFICATION_META[REF_PROJECT_CLASSIFICATION[ref.id] || 'CLIENT_PROJECT'].label}
+                        {getShowcaseClassificationLabel(clsKind, locale)}
                       </span>
                       <span className="text-[11px] font-mono text-[#667085]">{ref.code} · {ref.year}</span>
                     </div>
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-[#081B33]">{ref.name}</h3>
-                    <p className="text-xs text-[#667085] mt-0.5">{ref.client} · <em>&ldquo;{ref.tagline}&rdquo;</em></p>
+                    <p className="text-xs text-[#667085] mt-0.5">{ref.client} · <em>&ldquo;{refCopy.tagline}&rdquo;</em></p>
                   </div>
-                  <p className="text-xs text-[#344054] leading-relaxed">{ref.summary}</p>
+                  <p className="text-xs text-[#344054] leading-relaxed">{refCopy.summary}</p>
                   <ul className="space-y-1.5 text-xs text-[#344054]">
-                    {ref.highlights.map((h) => (
+                    {refCopy.highlights.map((h) => (
                       <li key={h} className="flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8A9] shrink-0 mt-0.5" />
                         <span>{h}</span>
@@ -492,7 +519,7 @@ export const PortfolioPage: React.FC = () => {
                     ))}
                   </ul>
                   <div className="flex flex-wrap gap-1.5 pt-1">
-                    {ref.servicesUsed.map((s) => (
+                    {refCopy.servicesUsed.map((s) => (
                       <span key={s} className="text-[11px] text-[#475467] bg-[#F7F9FC] border border-[#E4E7EC] px-2 py-0.5 rounded">
                         {s}
                       </span>
@@ -507,17 +534,18 @@ export const PortfolioPage: React.FC = () => {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#155EEF] hover:underline"
                 >
-                  Xem website thực tế <ExternalLink className="w-3.5 h-3.5" />
+                  {ui.pfVisitLive} <ExternalLink className="w-3.5 h-3.5" />
                 </a>
                 <Link
                   to={`/quote?product=${encodeURIComponent(ref.slug)}`}
                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
                 >
-                  Tư vấn dự án tương tự <ArrowRight className="w-3 h-3" />
+                  {ui.pfConsultSimilar} <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -525,8 +553,8 @@ export const PortfolioPage: React.FC = () => {
       {demoItems.length > 0 && (
         <section className="space-y-4 pt-4 border-t border-[#E4E7EC]">
           <div>
-            <h2 className="text-xl font-bold text-[#081B33]">Kịch bản triển khai minh họa (DEMO)</h2>
-            <p className="text-xs text-[#667085] mt-1">Các kịch bản bên dưới là ví dụ mẫu có gắn nhãn DEMO để minh họa quy trình giải pháp.</p>
+            <h2 className="text-xl font-bold text-[#081B33]">{ui.pfDemoHeading}</h2>
+            <p className="text-xs text-[#667085] mt-1">{ui.pfDemoSub}</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {demoItems.map((pt) => (
@@ -534,8 +562,8 @@ export const PortfolioPage: React.FC = () => {
                 <p className="text-xs text-[#667085]">{pt.industry} · {pt.year} · DEMO</p>
                 <h3 className="text-base font-bold text-[#081B33]">{pt.title}</h3>
                 <p className="text-xs text-[#155EEF] font-medium">{pt.client}</p>
-                <p className="text-xs text-[#344054]"><strong>Bài toán:</strong> {pt.challenge}</p>
-                <p className="text-xs text-[#344054]"><strong>Giải pháp:</strong> {pt.solution}</p>
+                <p className="text-xs text-[#344054]"><strong>{ui.pfChallengeLabel}</strong> {pt.challenge}</p>
+                <p className="text-xs text-[#344054]"><strong>{ui.pfSolutionLabel}</strong> {pt.solution}</p>
                 <p className="text-xs text-[#16A34A] font-medium">{pt.outcome}</p>
               </div>
             ))}
@@ -544,7 +572,7 @@ export const PortfolioPage: React.FC = () => {
       )}
 
       <SmartInterlinkSection
-        contextText={`website thuong hieu ${industryFilter === 'Tất cả' ? 'doanh nghiep ban le cafe f&b' : industryFilter} erp marketing`}
+        contextText={`website thuong hieu ${industryFilter === 'ALL' ? 'doanh nghiep ban le cafe f&b' : industryFilter} erp marketing`}
       />
     </div>
   );
