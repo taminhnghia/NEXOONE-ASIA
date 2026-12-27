@@ -3,6 +3,8 @@ import type { Auth } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
   getFirebaseConfigStatus,
+  getFirebaseOidcConfig,
+  isFirebaseOidcRequested,
   parseServiceAccountFromEnv,
   type FirebaseAdminConfigStatus,
 } from './firebaseConfig.js';
@@ -28,9 +30,11 @@ async function performLazyInit(): Promise<{ app: App | null; db: Firestore | nul
   }
 
   const status = getFirebaseAdminStatus();
-  const envCreds = parseServiceAccountFromEnv();
+  const oidcMode = isFirebaseOidcRequested();
+  const oidc = getFirebaseOidcConfig();
+  const envCreds = oidcMode ? null : parseServiceAccountFromEnv();
 
-  if (!status.projectId) {
+  if (!status.projectId || (oidcMode && status.projectMismatchWarning)) {
     initialized = true;
     return { app: null, db: null, auth: null };
   }
@@ -40,7 +44,7 @@ async function performLazyInit(): Promise<{ app: App | null; db: Firestore | nul
     const existing = appMod.getApps();
     if (existing.length > 0) {
       cachedApp = existing[0];
-    } else if (envCreds.account) {
+    } else if (envCreds?.account) {
       cachedApp = appMod.initializeApp({
         credential: appMod.cert(envCreds.account),
         projectId: status.projectId,
@@ -63,9 +67,19 @@ async function performLazyInit(): Promise<{ app: App | null; db: Firestore | nul
       });
     }
 
-    // Only expose Firestore handle when explicit service-account credentials are present.
-    // Never silently pretend server Firestore works without credentials.
-    if (envCreds.account) {
+    // Use a short-lived OIDC token supplier, confined by IAM to the named
+    // Firestore database. No Firebase Auth administration privilege is granted.
+    if (oidc && status.canAccessFirestoreServerSide) {
+      try {
+        const { createOidcFirestore } = await import('./firebaseOidc.js');
+        cachedDb = await createOidcFirestore(oidc);
+        serverLogger.info('firebase_oidc_firestore_initialized', { databaseId: status.databaseId });
+      } catch {
+        cachedDb = null;
+        // Never log STS or OIDC error bodies, which can contain authentication details.
+        serverLogger.error('firebase_oidc_firestore_init_failed');
+      }
+    } else if (envCreds?.account && status.canAccessFirestoreServerSide) {
       try {
         const fsMod = await import('firebase-admin/firestore');
         cachedDb =
@@ -74,7 +88,7 @@ async function performLazyInit(): Promise<{ app: App | null; db: Firestore | nul
             : fsMod.getFirestore(cachedApp);
         serverLogger.info('firebase_admin_initialized', {
           databaseId: status.databaseId,
-          credentialSource: envCreds.source,
+          credentialSource: status.credentialSource,
         });
       } catch (dbErr) {
         cachedDb = null;
