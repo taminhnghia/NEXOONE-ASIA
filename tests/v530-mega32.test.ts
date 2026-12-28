@@ -44,11 +44,11 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('SUPER MEGA PROMPT 32 & 32.1 — NEXO ONE ASIA V6.3.0', () => {
-  it('syncs V6.3.0 version, preserves 12/12 API budget, 5 business modes & robots.txt private exclusions', () => {
+describe('SUPER MEGA PROMPT 32 & 32.1 — NEXO ONE ASIA V6.3.1', () => {
+  it('syncs V6.3.1 version, preserves 12/12 API budget, 5 business modes & robots.txt private exclusions', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
-    expect(pkg.version).toBe('6.3.0');
-    expect(getPublicRuntimeConfig().version).toBe('V6.3.0');
+    expect(pkg.version).toBe('6.3.1');
+    expect(getPublicRuntimeConfig().version).toBe('V6.3.1');
 
     // Count serverless files in /api (must stay strictly <= 12)
     const countFiles = (dir: string): number =>
@@ -145,7 +145,7 @@ describe('SUPER MEGA PROMPT 32 & 32.1 — NEXO ONE ASIA V6.3.0', () => {
 
   it('keeps OWNER_CONFIRMED strictly distinct from VERIFIED and cannot bypass launch gates', () => {
     const summary = buildProductionReadinessSummary();
-    expect(summary.version).toBe('V6.3.0');
+    expect(summary.version).toBe('V6.3.1');
     expect(summary.launchControl.canActivateCommercial).toBe(false);
     expect(summary.seoPolicy).toBe('noindex, nofollow');
     expect(summary.paymentLocks.PAYMENT_ENABLED).toBe(false);

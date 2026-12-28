@@ -1,4 +1,4 @@
-# DEPLOYMENT GUIDE — NEXO ONE ASIA V6.3.0
+# DEPLOYMENT GUIDE — NEXO ONE ASIA V6.3.1
 
 ## 1. Triển khai trên Vercel
 - **Repository**: `https://github.com/taminhnghia/NEXOONE-ASIA`
@@ -31,12 +31,12 @@ Sao chép tên biến từ `.env.example` vào **Vercel → Project Settings →
 3. Chạy thử quyền Owner custom claims (chỉ xem trước, không ghi):
    `npm run claims:dry-run -- --email=taminhnghia.com@gmail.com`
 
-## 4. Kiểm tra sau khi deploy V6.3.0
-1. `GET https://nexoone.asia/api/health` → **HTTP 200**, `version: "V6.3.0"`, `businessMode: "precommercial"`.
-2. `GET https://nexoone.asia/api/health?probe=db` → xác nhận `databaseState: "READ_VERIFIED"` sau khi đặt Firebase Admin SDK.
-3. `curl -I https://www.nexoone.asia/` → xác nhận HTTP `308` redirect sang `https://nexoone.asia/`.
-4. `GET https://nexoone.asia/api/config/public` → xác nhận `version: "V6.3.0"`, `allowSeoIndexing: false` và tất cả 6 payment flags `false`.
-5. Truy cập `/admin/production-readiness`, kiểm tra trạng thái tích hợp, banner khóa cổng và thử nút **Kiểm tra kết nối an toàn**.
+## 4. Kiểm tra sau khi deploy V6.3.1
+1. `GET https://nexoone.asia/api/health` → **HTTP 200**, `version: "V6.3.1"`, `businessMode: "precommercial"`.
+2. `GET https://nexoone.asia/api/health?probe=db` → xác nhận `databaseState: "READ_VERIFIED"` và `databaseMeta.authCompat: "plain_object_compat"`.
+3. Truy cập `/admin/system-setup` (mục `04. Firestore Named Database`), bấm **Đồng bộ trạng thái** và **Kiểm tra Ghi + Dọn dẹp** → xác nhận cả 7 chặng (`vercel_oidc` → `firestore_sdk_write_cleanup`) đều **PASS** và document thử nghiệm trong `_health_probe` được dọn sạch.
+4. `curl -I https://www.nexoone.asia/` → xác nhận HTTP `308` redirect sang `https://nexoone.asia/`.
+5. `GET https://nexoone.asia/api/config/public` → xác nhận `version: "V6.3.1"`, `allowSeoIndexing: false` và tất cả 6 payment flags `false`.
 6. Kiểm tra `<meta name="robots" content="noindex, nofollow" />` trong HTML nguồn và `public/robots.txt` (`Disallow: /`).
 7. Xác nhận GitHub Actions CI xanh (bao gồm `bun run lint`, `bun audit --audit-level=high`, và **14/14** Firestore Emulator tests với Java 21).
 

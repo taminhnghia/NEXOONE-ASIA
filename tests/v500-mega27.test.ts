@@ -44,7 +44,7 @@ function createMockRes() {
   return { res, getStatus: () => statusCode, getBody: () => body };
 }
 
-describe('Super Mega Prompt 27–29 Final (V6.3.0) — Commercial Production Readiness', () => {
+describe('Super Mega Prompt 27–29 Final (V6.3.1) — Commercial Production Readiness', () => {
   const envSnapshot = { ...process.env };
 
   afterEach(() => {
@@ -54,15 +54,15 @@ describe('Super Mega Prompt 27–29 Final (V6.3.0) — Commercial Production Rea
     Object.assign(process.env, envSnapshot);
   });
 
-  it('synchronizes V6.3.0, preserves V4.0.2 runtime guards, and keeps Vercel API budget <= 12', () => {
-    expect(CLIENT_ENV.version).toBe('V6.3.0');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.3.0');
-    expect(getPublicRuntimeConfig().version).toBe('V6.3.0');
+  it('synchronizes V6.3.1, preserves V4.0.2 runtime guards, and keeps Vercel API budget <= 12', () => {
+    expect(CLIENT_ENV.version).toBe('V6.3.1');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.3.1');
+    expect(getPublicRuntimeConfig().version).toBe('V6.3.1');
 
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')
     ) as { version: string; dependencies: Record<string, string> };
-    expect(pkg.version).toBe('6.3.0');
+    expect(pkg.version).toBe('6.3.1');
     expect(pkg.dependencies['firebase-admin']).toMatch(/^13\./);
 
     const apiFiles = fs

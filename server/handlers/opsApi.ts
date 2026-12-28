@@ -446,7 +446,8 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
       if (!ALLOWED_SAFE_TEST_KEYS.has(rawKey as SafeTestKey)) {
         throw new AppError(400, 'VALIDATION_ERROR', 'Mã kiểm tra kết nối (testKey) không hợp lệ.');
       }
-      const result = await runSafeReadinessTest(rawKey as SafeTestKey);
+      const includeWriteProbe = body.includeWriteProbe === true;
+      const result = await runSafeReadinessTest(rawKey as SafeTestKey, { includeWriteProbe });
       sendSuccess(res, 200, result, requestId);
       return;
     }

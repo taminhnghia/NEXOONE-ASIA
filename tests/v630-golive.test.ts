@@ -20,14 +20,14 @@ function countApiFiles(dir: string): number {
   return total;
 }
 
-describe('NEXO ONE ASIA V6.3.0 — Production Go-Live Hardening', () => {
-  it('synchronizes V6.3.0 across package, client, server, payment core, and robots.txt', () => {
+describe('NEXO ONE ASIA V6.3.1 — Production Go-Live Hardening', () => {
+  it('synchronizes V6.3.1 across package, client, server, payment core, and robots.txt', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { version: string };
-    expect(pkg.version).toBe('6.3.0');
-    expect(CLIENT_ENV.version).toBe('V6.3.0');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.3.0');
-    expect(getPublicRuntimeConfig().version).toBe('V6.3.0');
-    expect(fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf8')).toContain('V6.3.0');
+    expect(pkg.version).toBe('6.3.1');
+    expect(CLIENT_ENV.version).toBe('V6.3.1');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.3.1');
+    expect(getPublicRuntimeConfig().version).toBe('V6.3.1');
+    expect(fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf8')).toContain('V6.3.1');
     expect(getServerBusinessMode()).toBe('precommercial');
     expect(countApiFiles(path.join(ROOT, 'api'))).toBe(12);
   });
@@ -65,6 +65,6 @@ describe('NEXO ONE ASIA V6.3.0 — Production Go-Live Hardening', () => {
     const readiness = fs.readFileSync(path.join(ROOT, 'server/services/readinessService.ts'), 'utf8');
     expect(readiness).not.toContain('Push commit V4.0.1');
     expect(readiness).not.toContain('Push V4.0.1');
-    expect(readiness).toContain('V6.3.0');
+    expect(readiness).toContain('V6.3.1');
   });
 });

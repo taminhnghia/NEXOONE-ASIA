@@ -40,7 +40,7 @@ const SETUP_SECTIONS: ReadonlyArray<SetupSectionDef> = [
     stepsVi: [
       'Xác nhận Node.js Version = 22.x trong Vercel Project Settings.',
       'Giữ BUSINESS_MODE=precommercial cho tới khi hoàn tất 7 cổng nghiệm thu.',
-      'Kiểm tra /api/health trả HTTP 200 và version đúng V6.3.0.',
+      'Kiểm tra /api/health trả HTTP 200 và version đúng V6.3.1.',
     ],
     defaultStatus: 'CONFIGURED',
   },
@@ -63,29 +63,29 @@ const SETUP_SECTIONS: ReadonlyArray<SetupSectionDef> = [
     number: '03',
     id: 'firebase_admin',
     safeTestKey: 'firebase_admin',
-    name: 'Firebase Admin',
-    purpose: 'Xác thực ID token và thao tác dữ liệu phía máy chủ (Serverless Functions).',
-    requiredConfig: ['FIREBASE_SERVICE_ACCOUNT_JSON'],
+    name: 'Firebase Admin (OIDC Keyless)',
+    purpose: 'Xác thực ID token và thao tác dữ liệu phía máy chủ qua Vercel OIDC Workload Identity (không cần khóa JSON).',
+    requiredConfig: ['FIREBASE_AUTH_MODE=oidc', 'GCP_PROJECT_NUMBER', 'GCP_SERVICE_ACCOUNT_EMAIL', 'GCP_WORKLOAD_IDENTITY_POOL_ID', 'GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID'],
     consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/settings/serviceaccounts/adminsdk',
     stepsVi: [
-      'Tạo Service Account với quyền tối thiểu (roles/datastore.user).',
-      'Dán JSON 1 dòng vào biến FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel Production.',
-      'Chạy nút kiểm tra an toàn để xác nhận READ_VERIFIED.',
+      'Dùng Workload Identity Pool (nexo-one-production) và Service Account giới hạn đúng named database.',
+      'Đặt FIREBASE_AUTH_MODE=oidc trên Vercel Production (không tạo khóa JSON mới).',
+      'Bấm Kiểm tra an toàn để đối chiếu từng bước STS → Impersonation → Access Token → REST → SDK.',
     ],
-    defaultStatus: 'NOT_CONFIGURED',
+    defaultStatus: 'PENDING_OWNER',
   },
   {
     number: '04',
     id: 'firestore_named_db',
     safeTestKey: 'firestore_named_db',
     name: 'Firestore Named Database',
-    purpose: 'Cơ sở dữ liệu tài liệu chính của NEXO ONE ASIA (không dùng database default).',
+    purpose: 'Cơ sở dữ liệu tài liệu chính của NEXO ONE ASIA (ai-studio-nexoone-..., không dùng default).',
     requiredConfig: ['FIREBASE_DATABASE_ID'],
     consoleUrl: 'https://console.firebase.google.com/project/aqueous-zephyr-v4cnq/firestore',
     stepsVi: [
       'Đặt FIREBASE_DATABASE_ID=ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91.',
-      'Xác nhận khớp với firebase-applet-config.json để tránh ghi nhầm DB.',
-      'Chạy probe đọc chỉ-đọc để đối chiếu.',
+      'Kiểm tra đọc bằng nút Kiểm tra an toàn (đồng bộ trực tiếp với /api/health?probe=db).',
+      'Chỉ bấm Kiểm tra Ghi + Dọn dẹp để thử document tạm trong _health_probe (tự xóa sau khi kiểm tra).',
     ],
     defaultStatus: 'PENDING_OWNER',
   },
@@ -99,7 +99,7 @@ const SETUP_SECTIONS: ReadonlyArray<SetupSectionDef> = [
     stepsVi: [
       'Sao lưu bộ rules đang chạy trên production trước khi deploy.',
       'Chạy npm run test:rules trên CI có Java để kiểm chứng 13 bài Emulator.',
-      'Duyệt và deploy thủ công bản firestore.rules V6.3.0.',
+      'Duyệt và deploy thủ công bản firestore.rules V6.3.1.',
     ],
     defaultStatus: 'PENDING_OWNER',
   },
@@ -277,10 +277,22 @@ function normalizeServerStatus(raw: string | undefined, fallback: SetupStatus): 
   return fallback;
 }
 
+interface DiagnosticStage {
+  stage: string;
+  ok: boolean;
+  statusCode?: number;
+  code?: string;
+  reason?: string;
+  durationMs: number;
+  detail: string;
+}
+
 interface LiveTestResult {
   status: SetupStatus;
+  databaseState?: string;
   message: string;
   checkedAt: string;
+  stages?: DiagnosticStage[];
 }
 
 interface ServerIntegrationMapItem {
@@ -304,9 +316,12 @@ export const AdminSystemSetupPage: React.FC = () => {
     setNotice(null);
     try {
       const token = await firebaseUser.getIdToken();
-      const res = await fetch('/api/ops?action=readiness_summary', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const [res, healthRes] = await Promise.all([
+        fetch('/api/ops?action=readiness_summary', {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch('/api/health?probe=db').catch(() => null),
+      ]);
       if (res.ok) {
         const json = (await res.json()) as {
           data?: {
@@ -332,6 +347,39 @@ export const AdminSystemSetupPage: React.FC = () => {
       } else {
         setNotice('Cần quyền Super Admin / Admin để đồng bộ trạng thái biến môi trường từ máy chủ.');
       }
+
+      if (healthRes?.ok) {
+        const h = (await healthRes.json()) as {
+          databaseState?: string;
+          timestamp?: string;
+          databaseMeta?: {
+            credentialSource?: string;
+            authCompat?: string;
+            probeDiagnostic?: { stage?: string; reason?: string; restComparison?: string };
+          };
+        };
+        if (h.databaseState) {
+          const mappedStatus: SetupStatus =
+            h.databaseState === 'READ_VERIFIED' || h.databaseState === 'WRITE_VERIFIED'
+              ? 'VERIFIED'
+              : h.databaseState === 'CONFIGURED_NOT_VERIFIED'
+                ? 'CONFIGURED'
+                : h.databaseState === 'NOT_CONFIGURED'
+                  ? 'NOT_CONFIGURED'
+                  : 'FAILED';
+          const diagText = h.databaseMeta?.probeDiagnostic
+            ? ` · stage=${h.databaseMeta.probeDiagnostic.stage || 'unknown'} · reason=${h.databaseMeta.probeDiagnostic.reason || 'UNCLASSIFIED'}${h.databaseMeta.probeDiagnostic.restComparison && h.databaseMeta.probeDiagnostic.restComparison !== 'not_run' ? ` · rest=${h.databaseMeta.probeDiagnostic.restComparison}` : ''}`
+            : '';
+          const syncMsg = `Health API: ${h.databaseState} (${h.databaseMeta?.credentialSource || 'unknown'}/${h.databaseMeta?.authCompat || 'default_sdk'})${diagText}`;
+          const checkedAt = h.timestamp || new Date().toISOString();
+          setTestResults((prev) => ({
+            ...prev,
+            firestore_named_db: prev.firestore_named_db?.stages?.length
+              ? prev.firestore_named_db
+              : { status: mappedStatus, databaseState: h.databaseState, message: syncMsg, checkedAt },
+          }));
+        }
+      }
     } catch {
       setNotice('Không thể tải trạng thái thiết lập từ máy chủ.');
     } finally {
@@ -343,13 +391,13 @@ export const AdminSystemSetupPage: React.FC = () => {
     void loadStatuses();
   }, [loadStatuses]);
 
-  const handleTest = async (sec: SetupSectionDef) => {
+  const handleTest = async (sec: SetupSectionDef, includeWriteProbe = false) => {
     if (!sec.safeTestKey) return;
     if (!firebaseUser) {
       setNotice('Vui lòng đăng nhập tài khoản quản trị viên để chạy kiểm tra kết nối an toàn.');
       return;
     }
-    setTestingId(sec.id);
+    setTestingId(includeWriteProbe ? `${sec.id}:write` : sec.id);
     try {
       const token = await firebaseUser.getIdToken();
       const res = await fetch('/api/ops?action=readiness_test', {
@@ -358,18 +406,29 @@ export const AdminSystemSetupPage: React.FC = () => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ testKey: sec.safeTestKey }),
+        body: JSON.stringify({
+          testKey: sec.safeTestKey,
+          ...(includeWriteProbe ? { includeWriteProbe: true } : {}),
+        }),
       });
       const json = (await res.json()) as {
-        data?: { status?: string; message?: string; checkedAt?: string };
+        data?: {
+          status?: string;
+          databaseState?: string;
+          message?: string;
+          checkedAt?: string;
+          stages?: DiagnosticStage[];
+        };
         error?: { message?: string };
       };
       setTestResults((prev) => ({
         ...prev,
         [sec.id]: {
           status: normalizeServerStatus(json.data?.status, 'FAILED'),
+          databaseState: json.data?.databaseState,
           message: json.data?.message || json.error?.message || `HTTP ${res.status}`,
           checkedAt: json.data?.checkedAt || new Date().toISOString(),
+          stages: json.data?.stages,
         },
       }));
     } catch {
@@ -478,6 +537,22 @@ export const AdminSystemSetupPage: React.FC = () => {
                 ))}
               </ol>
 
+              {tested?.stages && tested.stages.length > 0 && (
+                <div className="space-y-1 rounded-md border border-[#E4E7EC] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50 p-2.5 text-[11px]">
+                  <p className="font-semibold text-[#344054] dark:text-slate-200">Chẩn đoán từng bước (không chứa token/secret)</p>
+                  {tested.stages.map((st) => (
+                    <div key={st.stage} className="flex items-start justify-between gap-2 font-mono">
+                      <span className={st.ok ? 'text-[#16A34A]' : 'text-[#DC2626]'}>
+                        {st.ok ? 'PASS' : 'FAIL'} · {st.stage}
+                      </span>
+                      <span className="text-[#667085] text-right">
+                        {st.reason ? `${st.reason} · ` : ''}{st.durationMs}ms
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <p className="text-[11px] text-[#667085] font-mono border-t border-[#E4E7EC] dark:border-slate-800 pt-2">
                 {status === 'VERIFIED' ? <CheckCircle2 className="w-3.5 h-3.5 inline text-[#16A34A] mr-1" /> : null}
                 {detailMsg}
@@ -505,15 +580,28 @@ export const AdminSystemSetupPage: React.FC = () => {
                 </div>
 
                 {sec.safeTestKey && (
-                  <button
-                    type="button"
-                    onClick={() => void handleTest(sec)}
-                    disabled={testingId === sec.id}
-                    className="px-3 py-1.5 rounded-md border border-[#D0D5DD] dark:border-slate-700 text-xs font-semibold text-[#344054] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800 disabled:opacity-60 inline-flex items-center gap-1.5"
-                  >
-                    <FlaskConical className={`w-3.5 h-3.5 ${testingId === sec.id ? 'animate-pulse text-[#155EEF]' : ''}`} />
-                    {testingId === sec.id ? 'Đang kiểm tra...' : 'Kiểm tra an toàn'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleTest(sec, false)}
+                      disabled={testingId === sec.id || testingId === `${sec.id}:write`}
+                      className="px-3 py-1.5 rounded-md border border-[#D0D5DD] dark:border-slate-700 text-xs font-semibold text-[#344054] dark:text-slate-200 hover:bg-[#F7F9FC] dark:hover:bg-slate-800 disabled:opacity-60 inline-flex items-center gap-1.5"
+                    >
+                      <FlaskConical className={`w-3.5 h-3.5 ${testingId === sec.id ? 'animate-pulse text-[#155EEF]' : ''}`} />
+                      {testingId === sec.id ? 'Đang kiểm tra...' : 'Kiểm tra an toàn'}
+                    </button>
+                    {sec.id === 'firestore_named_db' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleTest(sec, true)}
+                        disabled={testingId === sec.id || testingId === `${sec.id}:write`}
+                        className="px-3 py-1.5 rounded-md border border-[#BFDBFE] bg-[#EFF5FF] text-xs font-semibold text-[#155EEF] hover:bg-blue-100 disabled:opacity-60 inline-flex items-center gap-1.5"
+                      >
+                        <FlaskConical className={`w-3.5 h-3.5 ${testingId === `${sec.id}:write` ? 'animate-pulse' : ''}`} />
+                        {testingId === `${sec.id}:write` ? 'Đang ghi thử...' : 'Kiểm tra Ghi + Dọn dẹp'}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             </section>

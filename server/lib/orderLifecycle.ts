@@ -1,5 +1,5 @@
 /**
- * NEXO ONE ASIA V6.3.0 — Canonical Order Lifecycle 360 State Machine
+ * NEXO ONE ASIA V6.3.1 — Canonical Order Lifecycle 360 State Machine
  * Enforces valid state transitions across all 11 commercial order states.
  * Pure TypeScript module — zero external dependencies.
  */
@@ -94,7 +94,7 @@ export function assertValidOrderTransition(
 }
 
 /* ============================================================================
- * V6.3.0 — Standardized Separated Order / Payment / Service State Machines
+ * V6.3.1 — Standardized Separated Order / Payment / Service State Machines
  * Backward-compatible with existing 11-state OrderLifecycleState records.
  * ============================================================================ */
 

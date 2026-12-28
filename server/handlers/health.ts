@@ -85,13 +85,27 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
   // Optional non-mutating live read probe when explicitly requested via ?probe=db.
   // Never writes commercial collections and never sets WRITE_VERIFIED.
   const shouldProbeDb = req.query?.probe === 'db';
+  let probeDiagnostic: {
+    stage: string;
+    reason: string;
+    authCompat: 'plain_object_compat' | 'default_sdk';
+    restComparison?: 'ok' | 'permission_denied' | 'failed' | 'not_run';
+  } | null = null;
+
   if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide && !fbStatus.databaseMismatchWarning && !fbStatus.projectMismatchWarning) {
+    const authCompat = fbStatus.credentialSource === 'vercel_oidc' ? 'plain_object_compat' : 'default_sdk';
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const { getAdminDbAsync } = await import('../lib/firebaseAdmin.js');
       const db = await getAdminDbAsync();
       if (!db) {
         databaseState = 'UNAVAILABLE';
+        probeDiagnostic = {
+          stage: 'firestore_init',
+          reason: 'UNAVAILABLE',
+          authCompat,
+          restComparison: 'not_run',
+        };
       } else {
         await Promise.race([
           db.collection('_health_probe').limit(1).get(),
@@ -100,14 +114,55 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
           }),
         ]);
         databaseState = 'READ_VERIFIED';
+        probeDiagnostic = {
+          stage: 'firestore',
+          reason: 'OK',
+          authCompat,
+          restComparison: 'not_run',
+        };
       }
     } catch (err) {
       databaseState = classifyDbProbeError(err);
+      const diag = dbProbeDiagnostic(err);
+      let restComparison: 'ok' | 'permission_denied' | 'failed' | 'not_run' = 'not_run';
+
+      if (fbStatus.credentialSource === 'vercel_oidc' && databaseState === 'PERMISSION_DENIED') {
+        try {
+          const { getFirebaseOidcConfig } = await import('../lib/firebaseConfig.js');
+          const oidcCfg = getFirebaseOidcConfig();
+          if (oidcCfg) {
+            const { createRawOidcAuthClient, createGaxCompatibleAuthClient, runFirestoreRestReadProbe } = await import('../lib/firebaseOidc.js');
+            const rawClient = await createRawOidcAuthClient(oidcCfg);
+            const compatClient = createGaxCompatibleAuthClient(rawClient, oidcCfg.projectId);
+            const headers = await compatClient.getRequestHeaders();
+            const token = headers.Authorization?.startsWith('Bearer ')
+              ? headers.Authorization.slice('Bearer '.length)
+              : '';
+            const rest = await runFirestoreRestReadProbe(oidcCfg, token, 3500);
+            restComparison = rest.ok
+              ? 'ok'
+              : rest.statusCode === 401 || rest.statusCode === 403
+                ? 'permission_denied'
+                : 'failed';
+          }
+        } catch {
+          restComparison = 'failed';
+        }
+      }
+
+      probeDiagnostic = {
+        stage: diag.stage,
+        reason: diag.reason,
+        authCompat,
+        restComparison,
+      };
       serverLogger.warn('health_db_probe_failed', {
         requestId,
         databaseState,
         code: (err as { code?: string })?.code || 'DB_PROBE_ERROR',
-        ...dbProbeDiagnostic(err),
+        ...diag,
+        authCompat,
+        restComparison,
       });
     } finally {
       if (timer) clearTimeout(timer);
@@ -142,10 +197,12 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
       databaseId: fbStatus.databaseId,
       expectedDatabaseId: fbStatus.expectedDatabaseId,
       credentialSource: fbStatus.credentialSource,
+      authCompat: fbStatus.credentialSource === 'vercel_oidc' ? 'plain_object_compat' : 'default_sdk',
       canVerifyIdTokens: fbStatus.canVerifyIdTokens,
       canAccessFirestoreServerSide: fbStatus.canAccessFirestoreServerSide,
       readVerified,
       writeVerified,
+      probeDiagnostic,
       projectMismatchWarning: fbStatus.projectMismatchWarning,
       databaseMismatchWarning: fbStatus.databaseMismatchWarning,
       invalidJsonWarning: fbStatus.invalidJsonWarning,

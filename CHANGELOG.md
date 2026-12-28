@@ -1,5 +1,41 @@
 # CHANGELOG — NEXO ONE ASIA
 
+## [V6.3.1] — Firestore Production OIDC Root-Cause Fix & Staged Diagnostics
+
+### Root Cause Found & Fixed
+- **Firestore Named Database Read Probe `"Missing or insufficient permissions"`** (`server/lib/firebaseOidc.ts`, `server/lib/firebaseAdmin.ts`):
+  - Installed stack compatibility mismatch: `google-auth-library@10.9.1` returns a Web Fetch `Headers` instance from `ExternalAccountClient.getRequestHeaders()`, whereas `@google-cloud/firestore@7.11.6` uses `google-gax@4.6.1` (`fallbackServiceStub.js`, `preferRest: true`), which spreads headers with `{ ...authHeader, ...headers }`.
+  - Because Fetch `Headers` has zero own enumerable properties, `{ ...new Headers({ authorization: 'Bearer ...' }) }` evaluates to `{}` — silently stripping `Authorization: Bearer <token>` and `x-goog-user-project` from every Firestore REST call after STS exchange and IAM impersonation had already succeeded.
+  - Added `normalizeRequestHeadersForGax()` and `createGaxCompatibleAuthClient()` (`authCompat: 'plain_object_compat'`) to convert `Headers`/iterables/objects to plain enumerable `Record<string, string>` objects with `Authorization` fallback via `getAccessToken()`.
+  - Preserved `google-auth-library@10.9.1` (required for `subject_token_supplier`; nested `google-gax` `google-auth-library@9.15.1` lacks `subject_token_supplier`).
+
+### Added
+- **Direct Firestore v1 REST Read Probe & 7-Stage Secret-Free Diagnostics** (`server/lib/firebaseOidc.ts`):
+  - Separate diagnostic stages for `vercel_oidc`, `sts_token_exchange`, `iam_impersonation`, `access_token`, `firestore_rest_read`, `firestore_sdk_read`, and optional `firestore_sdk_write_cleanup` (writes, reads back, and deletes a temporary `_health_probe` document in `finally`).
+  - Strictly whitelisted stage/code/reason output; never logs or returns OIDC tokens, access tokens, secrets, or raw API error bodies.
+  - Detects `mismatchDetected` when direct REST and SDK results diverge.
+- **Health & System Setup Synchronization** (`server/handlers/health.ts`, `server/services/readinessService.ts`, `server/handlers/opsApi.ts`, `src/pages/admin/AdminSystemSetupPage.tsx`):
+  - Base `GET /api/health` stays zero-import/isolated; `?probe=db` now reports whitelisted `authCompat` and `restComparison` cross-check when SDK read returns `PERMISSION_DENIED`.
+  - `/admin/system-setup` reflects Vercel OIDC keyless mode, syncs with `/api/health?probe=db`, renders staged diagnostics, and adds a **Kiểm tra Ghi + Dọn dẹp** action on `firestore_named_db`.
+- **Expanded OIDC Regression Suite** (`tests/firebase-oidc.test.ts`):
+  - Reproduces `{ ...new Headers(...) } => {}`, proves plain-object normalization + `getAccessToken()` fallback, runs an integration test against real `@google-cloud/firestore@7.11.6` + `google-gax@4.6.1` with an ephemeral local HTTP server, verifies direct REST probe & 7-stage cleanup without token leaks, and checks SDK major versions + `precommercial` locks.
+
+### Changed
+- Replaced `Math.random()` with `crypto.randomBytes(4).toString('hex')` for `_health_probe` document IDs in `server/services/readinessService.ts`.
+- Synchronized `V6.3.1` / `6.3.1` across `package.json`, `public/robots.txt`, `src/`, `server/`, and `tests/` (36 files updated).
+- Preserved existing Workload Identity Pool (`nexo-one-production`), Service Account (`nexo-one-firestore-prod@aqueous-zephyr-v4cnq.iam.gserviceaccount.com`), database-scoped IAM Condition, `api/` = **`12/12`**, `BUSINESS_MODE=precommercial`, and all 6 payment flags `false`.
+
+### Verification (Actual Results)
+- `npm run lint` (`eslint . && node scripts/lint-ts-security.mjs`): **PASS** (`176 TS/TSX files scanned, 8 rules, api=12/12`)
+- `npm run typecheck`: **PASS**
+- `npm run build`: **PASS**
+- `npm run smoke:runtime`: **PASS** (`jose@4.15.9`, `firebase-admin` chain OK, health isolated, `api=12/12`)
+- `npm run test:run`: **PASS** — **`33 passed | 1 skipped (34 files)`** · **`367 passed | 14 skipped (381 tests)`**
+- `npm run test:rules`: **SKIPPED locally** (14 Firestore Emulator tests require Java 21; runs in GitHub Actions CI with `REQUIRE_FIRESTORE_EMULATOR=1`)
+- Git commit / push: **BLOCKED in container** (`.git` directory is absent here; owner must push V6.3.1 to `taminhnghia/NEXOONE-ASIA` and verify live `/api/health?probe=db` on `https://nexoone.asia`).
+
+---
+
 ## [V6.3.0] — Production Go-Live Hardening & Consolidation
 
 ### Fixed (Root Causes)

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   getPublicRuntimeConfig,
   getServerIntegrationBooleans,
@@ -190,12 +191,12 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       mandatory: true,
       status: 'NOT_CONFIGURED',
       blockerReason:
-        'Cần push bản V6.3.0 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
+        'Cần push bản V6.3.1 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
       verificationEvidence: 'Local build & smoke checks ready; live GitHub/Vercel production deployment proof pending.',
       lastCheckedAt: checkedAt,
       responsibleRole: 'Release Manager / DevOps',
       requiredOwnerAction: 'Push nhánh main lên GitHub, kiểm tra Vercel Production build xanh và xác nhận redirect www → apex (308).',
-      blockingIssue: 'Chưa có biên bản kiểm chứng live sau khi deploy bản V6.3.0.',
+      blockingIssue: 'Chưa có biên bản kiểm chứng live sau khi deploy bản V6.3.1.',
       recommendedResolution: 'Chạy checklist J01–J15 / A01–A15 trên https://nexoone.asia và lưu URL deployment xanh.',
     },
     {
@@ -277,7 +278,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       lastCheckedAt: checkedAt,
       responsibleRole: 'Business Owner / Super Admin',
       requiredOwnerAction: 'Chỉ phê duyệt chuyển sang BUSINESS_MODE=commercial khi 6/6 cổng kỹ thuật & pháp lý đạt VERIFIED.',
-      blockingIssue: 'Khóa an toàn thương mại đang bật (fail-closed) theo chính sách V6.3.0.',
+      blockingIssue: 'Khóa an toàn thương mại đang bật (fail-closed) theo chính sách V6.3.1.',
       recommendedResolution: 'Thực hiện quy trình mở bán 8 bước tại /admin/commercial-launch và lưu audit log phê duyệt.',
     },
   ];
@@ -424,7 +425,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       consoleUrl: 'https://vercel.com/dashboard',
       instructions: 'Liên kết repo NEXOONE-ASIA, Node.js >=22, esbuild ^0.28.0 và <=12 file trong /api.',
       stepsVi: [
-        'Push commit V6.3.0 lên nhánh main của taminhnghia/NEXOONE-ASIA.',
+        'Push commit V6.3.1 lên nhánh main của taminhnghia/NEXOONE-ASIA.',
         'Kiểm tra Vercel Settings → Node.js Version = 22.x (khớp package.json engines).',
         'Xác nhận build thành công bằng npm install && npm run build (không cần --legacy-peer-deps).',
         'Gọi lại https://nexoone.asia/api/health xác nhận HTTP 200 (hết FUNCTION_INVOCATION_FAILED).',
@@ -432,7 +433,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       verificationResult: `Runtime=${cfg.runtime} · Version=${cfg.version} · API Budget=12/12`,
       lastCheckedAt: checkedAt,
       safeTestKey: 'vercel',
-      ownerAction: 'Push V6.3.0 và xác minh log deploy Vercel.',
+      ownerAction: 'Push V6.3.1 và xác minh log deploy Vercel.',
       commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
@@ -655,7 +656,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['SENTRY_DSN'],
       missingEnvVars: findMissingEnvVars(['SENTRY_DSN']),
       consoleUrl: 'https://sentry.io',
-      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@6.3.0).',
+      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@6.3.1).',
       stepsVi: [
         'Owner đã thêm SENTRY_DSN trên Vercel Production (chỉ dùng phía máy chủ, không thêm VITE_ prefix).',
         'Chạy nút Kiểm tra an toàn để gửi event info thử nghiệm (không PII/secret) tới Sentry Store API.',
@@ -676,7 +677,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
       missingEnvVars: findMissingEnvVars(['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']),
       consoleUrl: 'https://console.upstash.com',
-      instructions: 'Tùy chọn tăng tốc sau này. Trong V6.3.0, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
+      instructions: 'Tùy chọn tăng tốc sau này. Trong V6.3.1, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
       stepsVi: [
         'Không bắt buộc cấu hình để mở bán thương mại giai đoạn đầu.',
         'Khi lưu lượng tăng cao, có thể tạo database Redis trên Upstash và thêm REST URL/Token.',
@@ -861,12 +862,25 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
  * Executes a safe, non-mutating connection/configuration probe for a single integration card.
  * Never exposes secret values, never charges payments, never sends emails, never writes business data.
  */
-export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
+export async function runSafeReadinessTest(
+  testKey: SafeTestKey,
+  options: { includeWriteProbe?: boolean } = {},
+): Promise<{
   testKey: SafeTestKey;
   ok: boolean;
   status: ReadinessStatusLabel;
   message: string;
   checkedAt: string;
+  databaseState?: 'READ_VERIFIED' | 'WRITE_VERIFIED' | 'PERMISSION_DENIED' | 'CONNECTION_FAILED' | 'DATABASE_MISMATCH' | 'NOT_CONFIGURED';
+  stages?: Array<{
+    stage: string;
+    ok: boolean;
+    statusCode?: number;
+    code?: string;
+    reason?: string;
+    durationMs: number;
+    detail: string;
+  }>;
 }> {
   const checkedAt = new Date().toISOString();
   const ints = getServerIntegrationBooleans();
@@ -876,38 +890,170 @@ export async function runSafeReadinessTest(testKey: SafeTestKey): Promise<{
     case 'firebase_admin':
     case 'firestore_named_db': {
       if (fbStatus.databaseMismatchWarning) {
-        return { testKey, ok: false, status: 'FAILED', message: fbStatus.databaseMismatchWarning, checkedAt };
+        return {
+          testKey,
+          ok: false,
+          status: 'FAILED',
+          databaseState: 'DATABASE_MISMATCH',
+          message: fbStatus.databaseMismatchWarning,
+          checkedAt,
+        };
       }
       if (!ints.firebaseAdminConfigured) {
         return {
           testKey,
           ok: false,
           status: 'BLOCKED_OWNER_ACTION',
-          message: 'Thiếu cấu hình Firebase máy chủ hợp lệ để thực hiện read probe.',
+          databaseState: 'NOT_CONFIGURED',
+          message: 'Thiếu cấu hình Firebase máy chủ hợp lệ để thực hiện kiểm tra kết nối.',
           checkedAt,
         };
       }
       const { getAdminDbAsync } = await import('../lib/firebaseAdmin.js');
       const db = await getAdminDbAsync();
       if (!db) {
-        return { testKey, ok: false, status: 'FAILED', message: 'Không khởi tạo được Admin Firestore handle.', checkedAt };
-      }
-      try {
-        await db.collection('_health_probe').limit(1).get();
-        return {
-          testKey,
-          ok: true,
-          status: 'VERIFIED',
-          message: `READ_VERIFIED trên database ${fbStatus.databaseId} (read-only probe, không ghi dữ liệu).`,
-          checkedAt,
-        };
-      } catch (err) {
         return {
           testKey,
           ok: false,
           status: 'FAILED',
-          message: `Probe đọc thất bại: ${err instanceof Error ? err.message.slice(0, 120) : 'UNKNOWN_ERROR'}`,
+          databaseState: 'CONNECTION_FAILED',
+          message: 'Không khởi tạo được Admin Firestore handle.',
           checkedAt,
+        };
+      }
+
+      if (fbStatus.credentialSource === 'vercel_oidc') {
+        const { getFirebaseOidcConfig } = await import('../lib/firebaseConfig.js');
+        const oidcCfg = getFirebaseOidcConfig();
+        if (oidcCfg) {
+          const { runOidcFirestoreDiagnostics } = await import('../lib/firebaseOidc.js');
+          const report = await runOidcFirestoreDiagnostics(oidcCfg, {
+            sdkDb: db,
+            includeWriteProbe: Boolean(options.includeWriteProbe),
+          });
+          const summaryState =
+            report.ok && report.writeProbeAttempted && report.writeOk && report.cleanupOk
+              ? 'WRITE_VERIFIED'
+              : report.sdkReadOk
+                ? 'READ_VERIFIED'
+                : report.stages.some((s) => s.statusCode === 401 || s.statusCode === 403 || s.reason === 'PERMISSION_DENIED' || s.reason === 'IAM_PERMISSION_DENIED')
+                  ? 'PERMISSION_DENIED'
+                  : 'CONNECTION_FAILED';
+
+          const message = report.ok
+            ? report.writeProbeAttempted
+              ? `WRITE_VERIFIED trên database ${fbStatus.databaseId} (OIDC + plain-object header compat; REST/SDK đọc & ghi + dọn dẹp _health_probe thành công).`
+              : `READ_VERIFIED trên database ${fbStatus.databaseId} (OIDC + plain-object header compat; REST & SDK đọc thành công).`
+            : report.mismatchDetected
+              ? `Phát hiện lệch kết quả giữa REST (${report.restReadOk ? 'OK' : 'FAIL'}) và SDK (${report.sdkReadOk ? 'OK' : 'FAIL'}) tại bước ${report.primaryFailureStage || 'unknown'}.`
+              : `Kiểm tra OIDC Firestore thất bại tại bước ${report.primaryFailureStage || 'unknown'}.`;
+
+          return {
+            testKey,
+            ok: report.ok,
+            status: report.ok ? 'VERIFIED' : 'FAILED',
+            databaseState: summaryState,
+            message,
+            checkedAt: report.checkedAt,
+            stages: report.stages,
+          };
+        }
+      }
+
+      const start = Date.now();
+      const stages: Array<{
+        stage: string;
+        ok: boolean;
+        statusCode?: number;
+        code?: string;
+        reason?: string;
+        durationMs: number;
+        detail: string;
+      }> = [];
+      try {
+        await db.collection('_health_probe').limit(1).get();
+        stages.push({
+          stage: 'firestore_sdk_read',
+          ok: true,
+          durationMs: Date.now() - start,
+          detail: `Firestore SDK đọc thành công database ${fbStatus.databaseId}.`,
+        });
+
+        if (options.includeWriteProbe) {
+          const wStart = Date.now();
+          const probeId = `v631_probe_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+          const ref = db.collection('_health_probe').doc(probeId);
+          let created = false;
+          let writeOk = false;
+          let cleanupOk = false;
+          try {
+            const marker = `probe_${Date.now()}`;
+            await ref.set({ kind: 'health_probe', version: 'V6.3.1', marker, createdAt: new Date().toISOString() });
+            created = true;
+            const snap = await ref.get();
+            writeOk = snap.exists && snap.data()?.marker === marker;
+          } finally {
+            if (created) {
+              try {
+                await ref.delete();
+                cleanupOk = true;
+              } catch {
+                cleanupOk = false;
+              }
+            }
+          }
+          const okAll = writeOk && cleanupOk;
+          stages.push({
+            stage: 'firestore_sdk_write_cleanup',
+            ok: okAll,
+            reason: okAll ? 'OK' : !writeOk ? 'READBACK_MISMATCH' : 'CLEANUP_FAILED',
+            durationMs: Date.now() - wStart,
+            detail: okAll
+              ? 'Đã ghi, đọc lại và dọn sạch document thử nghiệm trong _health_probe.'
+              : !writeOk
+                ? 'Ghi hoặc đọc lại document thử nghiệm không khớp.'
+                : 'Đã ghi thành công nhưng xóa dọn document thử nghiệm thất bại.',
+          });
+          return {
+            testKey,
+            ok: okAll,
+            status: okAll ? 'VERIFIED' : 'FAILED',
+            databaseState: okAll ? 'WRITE_VERIFIED' : 'CONNECTION_FAILED',
+            message: okAll
+              ? `WRITE_VERIFIED trên database ${fbStatus.databaseId} (đã ghi, đọc lại và dọn sạch _health_probe).`
+              : `Kiểm tra ghi/dọn dẹp trên ${fbStatus.databaseId} chưa hoàn tất.`,
+            checkedAt,
+            stages,
+          };
+        }
+
+        return {
+          testKey,
+          ok: true,
+          status: 'VERIFIED',
+          databaseState: 'READ_VERIFIED',
+          message: `READ_VERIFIED trên database ${fbStatus.databaseId} (read-only probe, không ghi dữ liệu).`,
+          checkedAt,
+          stages,
+        };
+      } catch (err) {
+        const rawMsg = err instanceof Error ? err.message : 'UNKNOWN_ERROR';
+        const isPerm = /PERMISSION_DENIED|UNAUTHENTICATED|403|401/i.test(rawMsg);
+        stages.push({
+          stage: 'firestore_sdk_read',
+          ok: false,
+          reason: isPerm ? 'PERMISSION_DENIED' : 'UNCLASSIFIED',
+          durationMs: Date.now() - start,
+          detail: 'Firestore SDK đọc thất bại.',
+        });
+        return {
+          testKey,
+          ok: false,
+          status: 'FAILED',
+          databaseState: isPerm ? 'PERMISSION_DENIED' : 'CONNECTION_FAILED',
+          message: `Probe đọc thất bại: ${rawMsg.slice(0, 120)}`,
+          checkedAt,
+          stages,
         };
       }
     }

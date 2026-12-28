@@ -27,16 +27,16 @@ function countApiFiles(dir: string): number {
   return total;
 }
 
-describe('NEXO ONE ASIA V6.3.0 — Final Production Hardening & Go-Live Accelerator', () => {
-  it('synchronizes V6.3.0 version, precommercial safety locks, robots noindex, and 12/12 Vercel API budget', () => {
+describe('NEXO ONE ASIA V6.3.1 — Final Production Hardening & Go-Live Accelerator', () => {
+  it('synchronizes V6.3.1 version, precommercial safety locks, robots noindex, and 12/12 Vercel API budget', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
       version: string;
       scripts: Record<string, string>;
     };
-    expect(pkg.version).toBe('6.3.0');
+    expect(pkg.version).toBe('6.3.1');
     expect(pkg.scripts.lint).toContain('eslint .');
     expect(pkg.scripts.lint).toContain('scripts/lint-ts-security.mjs');
-    expect(CLIENT_ENV.version).toBe('V6.3.0');
+    expect(CLIENT_ENV.version).toBe('V6.3.1');
     expect(getServerBusinessMode()).toBe('precommercial');
 
     const envExample = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
@@ -56,7 +56,7 @@ describe('NEXO ONE ASIA V6.3.0 — Final Production Hardening & Go-Live Accelera
 
     const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf8');
     expect(robots).toContain('Disallow: /');
-    expect(robots).toContain('V6.3.0');
+    expect(robots).toContain('V6.3.1');
 
     expect(countApiFiles(path.join(ROOT, 'api'))).toBe(12);
   });

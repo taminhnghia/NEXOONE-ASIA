@@ -67,17 +67,25 @@ async function performLazyInit(): Promise<{ app: App | null; db: Firestore | nul
       });
     }
 
-    // Use a short-lived OIDC token supplier, confined by IAM to the named
-    // Firestore database. No Firebase Auth administration privilege is granted.
+    // Use a short-lived OIDC token supplier with google-gax plain-object header compat,
+    // confined by IAM to the named Firestore database. Zero Firebase Auth IAM is granted.
     if (oidc && status.canAccessFirestoreServerSide) {
       try {
         const { createOidcFirestore } = await import('./firebaseOidc.js');
         cachedDb = await createOidcFirestore(oidc);
-        serverLogger.info('firebase_oidc_firestore_initialized', { databaseId: status.databaseId });
-      } catch {
+        serverLogger.info('firebase_oidc_firestore_initialized', {
+          databaseId: status.databaseId,
+          transport: 'rest',
+          authCompat: 'plain_object_compat',
+        });
+      } catch (oidcErr) {
         cachedDb = null;
         // Never log STS or OIDC error bodies, which can contain authentication details.
-        serverLogger.error('firebase_oidc_firestore_init_failed');
+        serverLogger.error('firebase_oidc_firestore_init_failed', {
+          code: oidcErr instanceof Error && oidcErr.message === 'OIDC_CLIENT_NOT_CONFIGURED'
+            ? 'OIDC_CLIENT_NOT_CONFIGURED'
+            : 'OIDC_INIT_ERROR',
+        });
       }
     } else if (envCreds?.account && status.canAccessFirestoreServerSide) {
       try {

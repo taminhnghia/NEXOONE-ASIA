@@ -1,7 +1,7 @@
-# PRODUCTION READINESS — NEXO ONE ASIA V6.3.0
+# PRODUCTION READINESS — NEXO ONE ASIA V6.3.1
 
-- **Version:** `V6.3.0` (`package.json`: `6.3.0`)
-- **Baseline:** `V6.2.0` (`8ce3366f73e0e73a0f6762e426abe6b4e7f11da3`)
+- **Version:** `V6.3.1` (`package.json`: `6.3.1`)
+- **Baseline:** `V6.3.0` (`8186779`)
 - **Repository:** `https://github.com/taminhnghia/NEXOONE-ASIA`
 - **Official Domain:** `https://nexoone.asia` (Vercel fallback: `https://nexoone-asia.vercel.app`)
 - **Firebase Project / Named DB:** `aqueous-zephyr-v4cnq` / `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`
@@ -9,16 +9,17 @@
 
 ---
 
-## 1. Root-Cause Fixes Shipped in V6.3.0
+## 1. Root-Cause Fixes Shipped in V6.3.0 & V6.3.1
 
 | Area | Fix | File(s) | Status |
 |---|---|---|---|
+| **V6.3.1 OIDC Firestore `PERMISSION_DENIED`** | Fixed `google-auth-library@10.9.1` Fetch `Headers` vs `google-gax@4.6.1` `{ ...authHeader }` spread bug that silently stripped `Authorization` and `x-goog-user-project`; added `plain_object_compat` wrapper, direct REST v1 cross-check, 7-stage secret-free diagnostics, and safe `_health_probe` write+readback+delete cleanup | `server/lib/firebaseOidc.ts`, `server/lib/firebaseAdmin.ts`, `server/handlers/health.ts`, `server/services/readinessService.ts`, `server/handlers/opsApi.ts`, `src/pages/admin/AdminSystemSetupPage.tsx`, `tests/firebase-oidc.test.ts` | **VERIFIED locally** (live deploy probe pending) |
 | Email/Password Auth Rules | Allowed `'password'` in `users/{uid}` `provider` enum (`['google', 'facebook', 'password']`) to match `firebase-blueprint.json` and `DRAFT_firestore.rules` | `firestore.rules`, `tests/firestore.rules.test.ts` | **CODE_VERIFIED** (deploy pending owner review) |
 | Real Profile Persistence | Removed silent `'password'` bypass/in-memory fallback in `loadOrCreateFirebaseProfile` & `updateMemberDetails`; surfaces real Firestore write errors | `src/contexts/AuthContext.tsx` | **VERIFIED** |
 | Access-Denied Privilege Escalation Gate | Strictly gated `"Chuyển vai trò phù hợp (Demo)"` behind `CLIENT_ENV.showDemoRoleSwitcher`; shows login/logout controls in `precommercial`/`commercial` | `src/layouts/PortalLayout.tsx` | **VERIFIED** |
 | Checkout Idempotency | Key now hashes full cart signature (`productId`, `planName`, `billingCycle`, `quantity`, `selectedAddons`, `appliedCouponCode`) instead of `billableItems.length` | `src/pages/public/CartCheckoutPages.tsx` | **VERIFIED** |
 | Production Copy Hygiene | Removed unconditional Demo Mode wording from referral toast, `/academy`, `/about`, `/careers`, `SupportCenterPage`, and `StatusPage` when `!CLIENT_ENV.isDemo` | `src/App.tsx`, `src/pages/public/ResourcesSupportPages.tsx` | **VERIFIED** |
-| Readiness & Version Sync | Replaced stale `V4.0.1` owner prompts and synchronized `V6.3.0` / `6.3.0` across 35 code/config/test files + `public/robots.txt` | `package.json`, `src/config/env.ts`, `server/envConfig.ts`, `src/data/paymentCore.ts`, `server/services/readinessService.ts`, etc. | **VERIFIED** |
+| Readiness & Version Sync | Replaced stale `V4.0.1` owner prompts and synchronized `V6.3.1` / `6.3.1` across 36 code/config/test files + `public/robots.txt` | `package.json`, `src/config/env.ts`, `server/envConfig.ts`, `src/data/paymentCore.ts`, `server/services/readinessService.ts`, etc. | **VERIFIED** |
 
 ---
 
@@ -26,11 +27,11 @@
 
 | Check | Command | Status | Actual Output |
 |---|---|---|---|
-| Static ESLint + Security Rules + TS Security Lint | `npm run lint` | **VERIFIED (PASS)** | `eslint . && node scripts/lint-ts-security.mjs` — `175 TS/TSX files scanned, 8 rules, api=12/12` |
+| Static ESLint + Security Rules + TS Security Lint | `npm run lint` | **VERIFIED (PASS)** | `eslint . && node scripts/lint-ts-security.mjs` — `176 TS/TSX files scanned, 8 rules, api=12/12` |
 | TypeScript Typecheck | `npm run typecheck` | **VERIFIED (PASS)** | Exit code `0` |
 | Production Build | `npm run build` | **VERIFIED (PASS)** | Build succeeded |
 | Runtime Compatibility Smoke | `npm run smoke:runtime` | **VERIFIED (PASS)** | `jose@4.15.9 (dual CJS+ESM), firebase-admin chain OK, health isolated, api=12/12` |
-| Unit & Integration Test Suite | `npm run test:run` | **VERIFIED (PASS with 1 skipped suite)** | **`32 passed \| 1 skipped (33 files)`** · **`352 passed \| 14 skipped (366 tests)`** |
+| Unit & Integration Test Suite | `npm run test:run` | **VERIFIED (PASS with 1 skipped suite)** | **`33 passed \| 1 skipped (34 files)`** · **`367 passed \| 14 skipped (381 tests)`** |
 | Firestore Rules Emulator Suite | `npm run test:rules` | **SKIPPED (locally)** | 14 tests in `tests/firestore.rules.test.ts` skipped because Java 21 is not installed in this container. CI enforces Java 21 + `REQUIRE_FIRESTORE_EMULATOR=1`. |
 | Lockfile Clean Install | `npm ci` | **SKIPPED (locally)** | Project uses `bun.lock` and has no `package-lock.json`. |
 | Git Commit & Push | `git commit` / `git push` | **BLOCKED (in container)** | `.git` directory is absent in this container workspace. Owner must sync/commit/push to `taminhnghia/NEXOONE-ASIA`. |
@@ -60,9 +61,9 @@
 
 These cannot be verified inside the container and **must** be completed by the owner before flipping any payment or commercial flag:
 
-1. **Sync & Push to GitHub / Deploy to Vercel** (**PENDING**): Commit V6.3.0 changes to `taminhnghia/NEXOONE-ASIA` (`main`), confirm GitHub Actions CI passes (including `bun run lint`, `bun audit --audit-level=high`, and all **14 Firestore Emulator tests** with Java 21), and verify Vercel deploys `V6.3.0` on `https://nexoone.asia` (`/api/health` HTTP 200).
-2. **Deploy Updated `firestore.rules`** (**PENDING**): Review the `'password'` provider change in `firestore.rules` (line 96), then deploy to named database `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`.
-3. **Server-Side Firebase Admin Credentials** (**PENDING**): Ensure `FIREBASE_SERVICE_ACCOUNT_JSON` (never hardcoded, Vercel Production env only) is configured so `/api/orders`, `/api/quotes`, `/api/contact`, `/api/leads`, `/api/tickets`, and `/api/ops` persist to Firestore instead of returning `SERVER_DB_NOT_CONFIGURED`.
+1. **Sync & Push V6.3.1 to GitHub / Deploy to Vercel** (**PENDING**): Commit V6.3.1 changes to `taminhnghia/NEXOONE-ASIA` (`main`), confirm GitHub Actions CI passes (including `bun run lint`, `bun audit --audit-level=high`, and all **14 Firestore Emulator tests** with Java 21), and verify Vercel deploys `V6.3.1` on `https://nexoone.asia`.
+2. **Verify Live OIDC Firestore Read & Write Probes** (**PENDING**): Keep existing Workload Identity Pool (`nexo-one-production`), Service Account (`nexo-one-firestore-prod@aqueous-zephyr-v4cnq.iam.gserviceaccount.com`), and database-scoped IAM Condition unchanged. After deploy, call `GET https://nexoone.asia/api/health?probe=db` (expect `databaseState: "READ_VERIFIED"`, `authCompat: "plain_object_compat"`) and click **Kiểm tra Ghi + Dọn dẹp** on `/admin/system-setup` (`firestore_named_db`).
+3. **Deploy Updated `firestore.rules`** (**PENDING**): Review the `'password'` provider change in `firestore.rules`, then deploy to named database `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`.
 4. **Owner Custom Claims Migration** (**PENDING**): Run `npm run claims:dry-run -- --email=taminhnghia.com@gmail.com` first, review, then run with `--apply --confirm-production` once Firebase Admin SA JSON is configured. After verifying claim login, remove `isLegacySuperAdminEmail()` from `firestore.rules`.
 5. **PayOS Production Webhook Configuration** (**PENDING**): Configure PayOS dashboard webhook URL to:
    ```
