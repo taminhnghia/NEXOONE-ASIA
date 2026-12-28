@@ -20,6 +20,9 @@ export function classifyDbProbeError(err: unknown): Extract<
   DatabaseRuntimeState,
   'PERMISSION_DENIED' | 'TIMEOUT' | 'CONNECTION_FAILED' | 'UNAVAILABLE'
 > {
+  const fault = err as { code?: unknown; status?: unknown; response?: { status?: unknown } } | null;
+  const code = String(fault?.response?.status ?? fault?.status ?? fault?.code ?? '');
+  if (['7', '16', '401', '403', 'PERMISSION_DENIED', 'UNAUTHENTICATED'].includes(code)) return 'PERMISSION_DENIED';
   const msg = (err instanceof Error ? err.message : String(err)).toUpperCase();
   if (msg.includes('PERMISSION_DENIED') || msg.includes('UNAUTHENTICATED') || msg.includes('7 ')) {
     return 'PERMISSION_DENIED';
@@ -31,6 +34,24 @@ export function classifyDbProbeError(err: unknown): Extract<
     return 'UNAVAILABLE';
   }
   return 'CONNECTION_FAILED';
+}
+
+/** Only whitelisted diagnostics: never log raw authentication errors, URLs or tokens. */
+export function dbProbeDiagnostic(err: unknown): { stage: string; reason: string } {
+  const fault = err as { config?: { url?: unknown }; response?: { config?: { url?: unknown }; data?: unknown }; message?: unknown } | null;
+  const url = String(fault?.config?.url ?? fault?.response?.config?.url ?? '');
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* SDK may omit request URL */ }
+  const stage = host === 'sts.googleapis.com' ? 'google_sts'
+    : host === 'iamcredentials.googleapis.com' ? 'google_impersonation'
+    : host === 'firestore.googleapis.com' ? 'firestore'
+    : ['api.vercel.com', 'oidc.vercel.com'].includes(host) ? 'vercel_identity'
+    : 'unknown';
+  const data = fault?.response?.data as { error?: { details?: Array<{ reason?: unknown }> } } | undefined;
+  const reasons = Array.isArray(data?.error?.details) ? data.error.details.map(x => x.reason) : [];
+  const allowed = ['SERVICE_DISABLED', 'IAM_PERMISSION_DENIED', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'CONSUMER_INVALID', 'ORG_RESTRICTION_VIOLATION', 'SECURITY_POLICY_VIOLATED'];
+  const reason = allowed.find(x => reasons.includes(x)) ?? 'UNCLASSIFIED';
+  return { stage, reason };
 }
 
 const DB_PROBE_TIMEOUT_MS = 2500;
@@ -86,6 +107,7 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
         requestId,
         databaseState,
         code: (err as { code?: string })?.code || 'DB_PROBE_ERROR',
+        ...dbProbeDiagnostic(err),
       });
     } finally {
       if (timer) clearTimeout(timer);
