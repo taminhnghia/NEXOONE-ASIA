@@ -191,12 +191,12 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       mandatory: true,
       status: 'NOT_CONFIGURED',
       blockerReason:
-        'Cần push bản V6.3.1 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
+        'Cần push bản V6.3.2 lên GitHub/Vercel, xác nhận CI xanh (bun audit + 13 Emulator), nút Logout toàn portal hoạt động và redirect www -> apex (308).',
       verificationEvidence: 'Local build & smoke checks ready; live GitHub/Vercel production deployment proof pending.',
       lastCheckedAt: checkedAt,
       responsibleRole: 'Release Manager / DevOps',
       requiredOwnerAction: 'Push nhánh main lên GitHub, kiểm tra Vercel Production build xanh và xác nhận redirect www → apex (308).',
-      blockingIssue: 'Chưa có biên bản kiểm chứng live sau khi deploy bản V6.3.1.',
+      blockingIssue: 'Chưa có biên bản kiểm chứng live sau khi deploy bản V6.3.2.',
       recommendedResolution: 'Chạy checklist J01–J15 / A01–A15 trên https://nexoone.asia và lưu URL deployment xanh.',
     },
     {
@@ -278,7 +278,7 @@ export function evaluateCommercialLaunchGates(): CommercialLaunchControl {
       lastCheckedAt: checkedAt,
       responsibleRole: 'Business Owner / Super Admin',
       requiredOwnerAction: 'Chỉ phê duyệt chuyển sang BUSINESS_MODE=commercial khi 6/6 cổng kỹ thuật & pháp lý đạt VERIFIED.',
-      blockingIssue: 'Khóa an toàn thương mại đang bật (fail-closed) theo chính sách V6.3.1.',
+      blockingIssue: 'Khóa an toàn thương mại đang bật (fail-closed) theo chính sách V6.3.2.',
       recommendedResolution: 'Thực hiện quy trình mở bán 8 bước tại /admin/commercial-launch và lưu audit log phê duyệt.',
     },
   ];
@@ -425,7 +425,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       consoleUrl: 'https://vercel.com/dashboard',
       instructions: 'Liên kết repo NEXOONE-ASIA, Node.js >=22, esbuild ^0.28.0 và <=12 file trong /api.',
       stepsVi: [
-        'Push commit V6.3.1 lên nhánh main của taminhnghia/NEXOONE-ASIA.',
+        'Push commit V6.3.2 lên nhánh main của taminhnghia/NEXOONE-ASIA.',
         'Kiểm tra Vercel Settings → Node.js Version = 22.x (khớp package.json engines).',
         'Xác nhận build thành công bằng npm install && npm run build (không cần --legacy-peer-deps).',
         'Gọi lại https://nexoone.asia/api/health xác nhận HTTP 200 (hết FUNCTION_INVOCATION_FAILED).',
@@ -433,7 +433,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       verificationResult: `Runtime=${cfg.runtime} · Version=${cfg.version} · API Budget=12/12`,
       lastCheckedAt: checkedAt,
       safeTestKey: 'vercel',
-      ownerAction: 'Push V6.3.1 và xác minh log deploy Vercel.',
+      ownerAction: 'Push V6.3.2 và xác minh log deploy Vercel.',
       commercialImpact: 'BLOCKER',
       commercialBlocker: true,
     },
@@ -656,7 +656,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['SENTRY_DSN'],
       missingEnvVars: findMissingEnvVars(['SENTRY_DSN']),
       consoleUrl: 'https://sentry.io',
-      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@6.3.1).',
+      instructions: 'Giám sát lỗi backend/serverless qua Sentry HTTP Store API (thuần Node.js, lọc secret & PII, release nexo-one-asia@6.3.2).',
       stepsVi: [
         'Owner đã thêm SENTRY_DSN trên Vercel Production (chỉ dùng phía máy chủ, không thêm VITE_ prefix).',
         'Chạy nút Kiểm tra an toàn để gửi event info thử nghiệm (không PII/secret) tới Sentry Store API.',
@@ -677,7 +677,7 @@ export function buildProductionReadinessSummary(): ProductionReadinessSummary {
       requiredEnvVars: ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
       missingEnvVars: findMissingEnvVars(['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN']),
       consoleUrl: 'https://console.upstash.com',
-      instructions: 'Tùy chọn tăng tốc sau này. Trong V6.3.1, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
+      instructions: 'Tùy chọn tăng tốc sau này. Trong V6.3.2, hệ thống dùng Firestore Distributed Protection Engine (rate limit nguyên tử, lock, lease, idempotency, dedup) không cần thẻ tín dụng Upstash.',
       stepsVi: [
         'Không bắt buộc cấu hình để mở bán thương mại giai đoạn đầu.',
         'Khi lưu lượng tăng cao, có thể tạo database Redis trên Upstash và thêm REST URL/Token.',
@@ -988,7 +988,7 @@ export async function runSafeReadinessTest(
           let cleanupOk = false;
           try {
             const marker = `probe_${Date.now()}`;
-            await ref.set({ kind: 'health_probe', version: 'V6.3.1', marker, createdAt: new Date().toISOString() });
+            await ref.set({ kind: 'health_probe', version: 'V6.3.2', marker, createdAt: new Date().toISOString() });
             created = true;
             const snap = await ref.get();
             writeOk = snap.exists && snap.data()?.marker === marker;

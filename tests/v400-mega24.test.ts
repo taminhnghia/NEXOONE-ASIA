@@ -57,11 +57,11 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
   it('migrates repository and deployment defaults to NEXOONE-ASIA and V4.0.0', () => {
     expect(VERCEL_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
     expect(CLIENT_FALLBACK_URL).toBe('https://nexoone-asia.vercel.app');
-    expect(CLIENT_ENV.version).toBe('V6.3.1');
+    expect(CLIENT_ENV.version).toBe('V6.3.2');
 
     const pub = getPublicRuntimeConfig();
     expect(pub.appName).toBe('NEXO ONE ASIA');
-    expect(pub.version).toBe('V6.3.1');
+    expect(pub.version).toBe('V6.3.2');
     expect(pub.businessMode).toBe('precommercial');
     expect(pub.allowSeoIndexing).toBe(false);
 
@@ -216,7 +216,7 @@ describe('Super Mega Prompt 24 (V4.0.0) — NEXO ONE ASIA Commercial Readiness',
       version: string;
       devDependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe('6.3.1');
+    expect(pkg.version).toBe('6.3.2');
     expect(pkg.devDependencies.esbuild).toMatch(/^\^0\.2[78]\./);
   });
 });

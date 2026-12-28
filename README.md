@@ -1,12 +1,12 @@
-# NEXO ONE ASIA — V6.3.1
+# NEXO ONE ASIA — V6.3.2
 
 Nền tảng Công nghệ, Hạ tầng số, ERP & Digital Business Superstore cho doanh nghiệp (chuẩn TIM Technology Standard: **CODE FIRST → SERVICES LAST → ONE-TIME SETUP → GO LIVE**).
 
 - **Official Domain:** `https://nexoone.asia`
 - **Vercel Fallback:** `https://nexoone-asia.vercel.app`
 - **Repository:** `https://github.com/taminhnghia/NEXOONE-ASIA`
-- **Baseline:** `V6.3.0` (`8186779`)
-- **Current Version:** `V6.3.1` (`package.json`: `6.3.1`)
+- **Baseline:** `V6.3.1`
+- **Current Version:** `V6.3.2` (`package.json`: `6.3.2`)
 - **Current Status:** **`READY FOR OWNER ACCEPTANCE`** (Pre-Commercial Safety Lock **ACTIVE** — NOT `COMMERCIAL_ACTIVE`; see [PRODUCTION_READINESS.md](./PRODUCTION_READINESS.md))
 
 ## Key Additions in V6.2.0 (Final Production Hardening & Go-Live Accelerator)

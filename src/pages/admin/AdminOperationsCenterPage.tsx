@@ -199,7 +199,7 @@ export const AdminOperationsCenterPage: React.FC = () => {
       id: 'app_version',
       title: 'Phiên bản ứng dụng',
       value: health?.version || CLIENT_ENV.version,
-      subtitle: 'Chuẩn V6.3.1 Hardening',
+      subtitle: 'Chuẩn V6.3.2 Hardening',
       to: '/admin/system',
       icon: Layers,
       tone: 'info',

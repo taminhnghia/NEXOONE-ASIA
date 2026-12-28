@@ -83,7 +83,7 @@ describe('OIDC runtime diagnosis', () => {
   });
 });
 
-describe('V6.3.1 root-cause fix — google-auth-library v10 Headers vs google-gax v4 spread', () => {
+describe('V6.3.2 root-cause fix — google-auth-library v10 Headers vs google-gax v4 spread', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
@@ -360,7 +360,7 @@ describe('V6.3.1 root-cause fix — google-auth-library v10 Headers vs google-ga
     expect(mismatchReport.primaryFailureStage).toBe('firestore_sdk_read');
   });
 
-  it('verifies installed SDK major versions and preserves V6.3.1 precommercial safety locks', () => {
+  it('verifies installed SDK major versions and preserves V6.3.2 precommercial safety locks', () => {
     const readPkgVersion = (rel: string) =>
       (JSON.parse(fs.readFileSync(path.resolve(rel), 'utf8')) as { version: string }).version;
 
@@ -369,9 +369,9 @@ describe('V6.3.1 root-cause fix — google-auth-library v10 Headers vs google-ga
     expect(readPkgVersion('node_modules/google-gax/package.json')).toMatch(/^4\./);
     expect(readPkgVersion('node_modules/@vercel/oidc/package.json')).toMatch(/^6\./);
 
-    expect(readPkgVersion('package.json')).toBe('6.3.1');
+    expect(readPkgVersion('package.json')).toBe('6.3.2');
     const pub = getPublicRuntimeConfig();
-    expect(pub.version).toBe('V6.3.1');
+    expect(pub.version).toBe('V6.3.2');
     expect(pub.businessMode).toBe('precommercial');
     expect(pub.allowSeoIndexing).toBe(false);
     expect(pub.paymentFeatureFlags.PAYMENT_ENABLED).toBe(false);

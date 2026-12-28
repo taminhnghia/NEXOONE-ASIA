@@ -58,7 +58,7 @@ export function getClientEnvConfig(): ClientEnvConfig {
     officialSiteUrl,
     officialPlannedUrl: officialSiteUrl,
     vercelFallbackUrl,
-    version: 'V6.3.1',
+    version: 'V6.3.2',
     releaseChannel:
       businessMode === 'commercial'
         ? 'Commercial Production'

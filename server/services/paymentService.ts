@@ -28,6 +28,7 @@ import {
 } from '../lib/authorization.js';
 import { AppError } from '../lib/errors.js';
 import { getAdminDb } from '../lib/firebaseAdmin.js';
+import { serverLogger } from '../lib/logger.js';
 import { createPaymentAccessToken, verifyPaymentAccessToken } from '../lib/orderReceiptToken.js';
 import { hasPermission } from '../lib/permissions.js';
 import {
@@ -1405,11 +1406,39 @@ export async function processVerifiedPaymentWebhook(params: {
   const adapter = getPaymentProviderAdapter(providerId, params.environment);
   let parsedBody: Record<string, unknown> = {};
   try {
-    parsedBody = JSON.parse(
-      typeof params.rawBody === 'string' ? params.rawBody : params.rawBody.toString('utf8')
-    ) as Record<string, unknown>;
-  } catch {
-    throw new AppError(400, 'INVALID_EVENT_PAYLOAD', 'Payload webhook không phải JSON hợp lệ.');
+    const rawText = typeof params.rawBody === 'string' ? params.rawBody : params.rawBody.toString('utf8');
+    const decoded = JSON.parse(rawText) as unknown;
+    if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded)) {
+      if (providerId === 'PAYOS') {
+        serverLogger.warn('payos_webhook_rejected', {
+          providerId,
+          environment: params.environment,
+          diagnosticCode: 'INVALID_PAYLOAD',
+          hasSignatureHeader: Boolean(params.signatureHeader),
+          hasPayloadSignature: false,
+          correlationId: params.correlationId,
+        });
+      }
+      throw new AppError(400, 'INVALID_PAYLOAD', 'Payload webhook không phải JSON object hợp lệ.', {
+        diagnosticCode: 'INVALID_PAYLOAD',
+      });
+    }
+    parsedBody = decoded as Record<string, unknown>;
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    if (providerId === 'PAYOS') {
+      serverLogger.warn('payos_webhook_rejected', {
+        providerId,
+        environment: params.environment,
+        diagnosticCode: 'INVALID_PAYLOAD',
+        hasSignatureHeader: Boolean(params.signatureHeader),
+        hasPayloadSignature: false,
+        correlationId: params.correlationId,
+      });
+    }
+    throw new AppError(400, 'INVALID_EVENT_PAYLOAD', 'Payload webhook không phải JSON hợp lệ.', {
+      diagnosticCode: 'INVALID_PAYLOAD',
+    });
   }
 
   let verifiedOrderCode = 0;
@@ -1427,10 +1456,18 @@ export async function processVerifiedPaymentWebhook(params: {
     if (params.environment === 'live') {
       const candidate = (params.merchantAccountNumber ?? process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER ?? '').trim();
       if (!isValidPayOsMerchantAccountNumber(candidate)) {
+        serverLogger.warn('payos_webhook_rejected', {
+          providerId,
+          environment: params.environment,
+          diagnosticCode: 'MERCHANT_MISMATCH',
+          hasMerchantAccountConfigured: false,
+          correlationId: params.correlationId,
+        });
         throw new AppError(
           403,
           'MERCHANT_MISMATCH',
-          'Webhook payOS LIVE yêu cầu PAYOS_MERCHANT_ACCOUNT_NUMBER hợp lệ (không chấp nhận fallback COMPANY_BANK_ACCOUNT hoặc payos_default).'
+          'Webhook payOS LIVE yêu cầu PAYOS_MERCHANT_ACCOUNT_NUMBER hợp lệ (không chấp nhận fallback COMPANY_BANK_ACCOUNT hoặc payos_default).',
+          { diagnosticCode: 'MERCHANT_MISMATCH' }
         );
       }
       expectedMerchantForWebhook = candidate;
@@ -1446,10 +1483,43 @@ export async function processVerifiedPaymentWebhook(params: {
       expectedEnvironment: params.environment,
     });
     if (!res.valid) {
-      throw new AppError(401, res.code === 'OK' ? 'INVALID_SIGNATURE' : res.code, res.reason || 'Xác minh chữ ký payOS thất bại.');
+      const diagnosticCode =
+        res.code === 'OK' ? 'INVALID_SIGNATURE' : res.code;
+      const dataObj =
+        parsedBody.data && typeof parsedBody.data === 'object' && !Array.isArray(parsedBody.data)
+          ? (parsedBody.data as Record<string, unknown>)
+          : null;
+      serverLogger.warn('payos_webhook_rejected', {
+        providerId,
+        environment: params.environment,
+        diagnosticCode,
+        hasSignatureHeader: Boolean(params.signatureHeader),
+        hasPayloadSignature: Boolean(parsedBody.signature),
+        hasMerchantAccountConfigured: Boolean(expectedMerchantForWebhook),
+        isSampleOrderCode: Number(dataObj?.orderCode) === 123,
+        correlationId: params.correlationId,
+      });
+      const status =
+        diagnosticCode === 'INVALID_PAYLOAD'
+          ? 400
+          : diagnosticCode === 'PROVIDER_NOT_CONFIGURED'
+            ? 503
+            : 401;
+      throw new AppError(
+        status,
+        diagnosticCode,
+        res.reason || 'Xác minh chữ ký payOS thất bại.',
+        { diagnosticCode }
+      );
     }
     if (res.isVerificationProbe) {
       isVerificationProbe = true;
+      serverLogger.info('payos_webhook_verification_probe_accepted', {
+        providerId,
+        environment: params.environment,
+        diagnosticCode: 'VERIFICATION_PROBE',
+        correlationId: params.correlationId,
+      });
       return {
         accepted: true,
         verificationProbe: true,

@@ -325,6 +325,33 @@ export function isMethodEligibleForCheckout(params: {
  * - Webhook verification trusts ONLY signed `data.code === '00'` (never unsigned top-level `success`).
  * - Merchant identity matches signed `data.accountNumber` (NEVER payer's `data.counterAccountNumber`).
  */
+export const OFFICIAL_PAYOS_VERIFICATION_SAMPLE = {
+  orderCode: 123,
+  amount: 3000,
+  description: 'VQRIO123',
+  accountNumber: '12345678',
+  currency: 'VND',
+  code: '00',
+} as const;
+
+export function isOfficialPayOsVerificationSample(fields: {
+  orderCode: number;
+  amount: number;
+  description: string;
+  accountNumber: string;
+  currency: string;
+  signedCode: string;
+}): boolean {
+  return (
+    fields.orderCode === OFFICIAL_PAYOS_VERIFICATION_SAMPLE.orderCode &&
+    fields.amount === OFFICIAL_PAYOS_VERIFICATION_SAMPLE.amount &&
+    fields.description === OFFICIAL_PAYOS_VERIFICATION_SAMPLE.description &&
+    fields.accountNumber === OFFICIAL_PAYOS_VERIFICATION_SAMPLE.accountNumber &&
+    fields.currency === OFFICIAL_PAYOS_VERIFICATION_SAMPLE.currency &&
+    fields.signedCode === OFFICIAL_PAYOS_VERIFICATION_SAMPLE.code
+  );
+}
+
 export class PayOsAdapter implements PaymentProviderAdapter {
   readonly providerId: PaymentProviderId = 'PAYOS';
   readonly capabilities = PAYMENT_PROVIDER_MAP.PAYOS.capabilities;
@@ -600,10 +627,60 @@ export class PayOsAdapter implements PaymentProviderAdapter {
       return { valid: false, code: 'INVALID_SIGNATURE', reason: 'payOS webhook signature mismatch.' };
     }
 
-    // Merchant identity MUST match signed `data.accountNumber` (recipient merchant account),
-    // NEVER `data.counterAccountNumber` (which is the payer's bank account!).
-    // In LIVE mode, missing or unsafe expectedMerchantAccountNumber MUST fail closed.
+    // Parse signed fields strictly after HMAC-SHA256 validation succeeds.
+    const orderCode =
+      typeof dataRecord.orderCode === 'number'
+        ? dataRecord.orderCode
+        : Number(dataRecord.orderCode);
+    const amount = typeof dataRecord.amount === 'number' ? dataRecord.amount : Number(dataRecord.amount);
+    const currency = typeof dataRecord.currency === 'string' ? dataRecord.currency.trim().toUpperCase() : '';
+    const paymentLinkId = dataRecord.paymentLinkId ? String(dataRecord.paymentLinkId).trim() : '';
+    const txRef = dataRecord.reference ? String(dataRecord.reference).trim() : '';
+    const signedCode = dataRecord.code !== undefined ? String(dataRecord.code).trim() : '';
+    const description = dataRecord.description !== undefined ? String(dataRecord.description).trim() : '';
     const signedMerchantAccount = dataRecord.accountNumber ? String(dataRecord.accountNumber).trim() : '';
+
+    if (!Number.isSafeInteger(orderCode) || orderCode <= 0 || !Number.isSafeInteger(amount) || amount <= 0) {
+      return { valid: false, code: 'INVALID_PAYLOAD', reason: 'Invalid signed amount or orderCode in payOS webhook.' };
+    }
+    if (!currency) {
+      return { valid: false, code: 'INVALID_PAYLOAD', reason: 'Missing signed currency in payOS webhook.' };
+    }
+
+    // Official payOS registration verification sample (confirm-webhook):
+    // Checked strictly AFTER HMAC-SHA256 verification and BEFORE real merchant account matching,
+    // because payOS sends sample accountNumber=12345678 / orderCode=123 / VQRIO123 / amount=3000.
+    // Returns paid=false and MUST NEVER trigger any DB or financial side effects.
+    if (
+      isOfficialPayOsVerificationSample({
+        orderCode,
+        amount,
+        description,
+        accountNumber: signedMerchantAccount,
+        currency,
+        signedCode,
+      })
+    ) {
+      return {
+        valid: true,
+        code: 'OK',
+        isVerificationProbe: true,
+        providerOrderCode: orderCode,
+        providerPaymentLinkId: paymentLinkId || undefined,
+        providerTransactionReference: txRef || undefined,
+        merchantAccountNumber: signedMerchantAccount,
+        merchantReference: String(orderCode),
+        providerReference: paymentLinkId || txRef || String(orderCode),
+        amount,
+        currency,
+        paid: false,
+        signedStatusCode: signedCode,
+      };
+    }
+
+    // For ALL real/non-probe transactions, merchant identity MUST match signed `data.accountNumber`
+    // (recipient merchant account), NEVER `data.counterAccountNumber` (payer's bank account!).
+    // In LIVE mode, missing or unsafe expectedMerchantAccountNumber MUST fail closed.
     const expectedAcct = (input.expectedMerchantAccountNumber || '').trim();
     if (input.expectedEnvironment === 'live') {
       if (!isValidPayOsMerchantAccountNumber(expectedAcct)) {
@@ -630,35 +707,14 @@ export class PayOsAdapter implements PaymentProviderAdapter {
       }
     }
 
-    const orderCode =
-      typeof dataRecord.orderCode === 'number'
-        ? dataRecord.orderCode
-        : Number(dataRecord.orderCode);
-    const amount = typeof dataRecord.amount === 'number' ? dataRecord.amount : Number(dataRecord.amount);
-    const currency = typeof dataRecord.currency === 'string' ? dataRecord.currency.toUpperCase() : '';
-    const paymentLinkId = dataRecord.paymentLinkId ? String(dataRecord.paymentLinkId).trim() : '';
-    const txRef = dataRecord.reference ? String(dataRecord.reference).trim() : '';
-    const signedCode = dataRecord.code !== undefined ? String(dataRecord.code).trim() : '';
-    const description = dataRecord.description !== undefined ? String(dataRecord.description).trim() : '';
-
-    if (!Number.isSafeInteger(orderCode) || orderCode <= 0 || !Number.isSafeInteger(amount) || amount <= 0) {
-      return { valid: false, code: 'INVALID_PAYLOAD', reason: 'Invalid signed amount or orderCode in payOS webhook.' };
-    }
-    if (!currency) {
-      return { valid: false, code: 'INVALID_PAYLOAD', reason: 'Missing signed currency in payOS webhook.' };
-    }
-
-    // Official payOS registration verification probe (signature valid, sample orderCode 123 / VQRIO123)
-    const isVerificationProbe = orderCode === 123 && description === 'VQRIO123';
-
     // CRITICAL: Derive payment confirmation STRICTLY from signed `data.code === '00'`,
     // NEVER from unsigned top-level `payload.success` or `payload.code`.
-    const paid = signedCode === '00' && !isVerificationProbe;
+    const paid = signedCode === '00';
 
     return {
       valid: true,
       code: 'OK',
-      isVerificationProbe,
+      isVerificationProbe: false,
       providerOrderCode: orderCode,
       providerPaymentLinkId: paymentLinkId || undefined,
       providerTransactionReference: txRef || undefined,

@@ -191,9 +191,9 @@ export async function handlePaymentAction(
       typeof (req as unknown as { rawBody?: unknown }).rawBody === 'string' ||
       Buffer.isBuffer((req as unknown as { rawBody?: unknown }).rawBody)
         ? (req as unknown as { rawBody: string | Buffer }).rawBody
-        : typeof req.body === 'string'
+        : typeof req.body === 'string' || Buffer.isBuffer(req.body)
           ? req.body
-          : JSON.stringify(req.body || {});
+          : JSON.stringify(req.body ?? {});
     const rawEnv = typeof req.query?.env === 'string' ? req.query.env.toLowerCase() : 'mock';
     const envMode: PaymentEnvironmentMode = rawEnv === 'live' ? 'live' : rawEnv === 'sandbox' ? 'sandbox' : 'mock';
     const result = await processVerifiedPaymentWebhook({

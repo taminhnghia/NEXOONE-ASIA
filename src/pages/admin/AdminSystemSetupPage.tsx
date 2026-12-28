@@ -40,7 +40,7 @@ const SETUP_SECTIONS: ReadonlyArray<SetupSectionDef> = [
     stepsVi: [
       'Xác nhận Node.js Version = 22.x trong Vercel Project Settings.',
       'Giữ BUSINESS_MODE=precommercial cho tới khi hoàn tất 7 cổng nghiệm thu.',
-      'Kiểm tra /api/health trả HTTP 200 và version đúng V6.3.1.',
+      'Kiểm tra /api/health trả HTTP 200 và version đúng V6.3.2.',
     ],
     defaultStatus: 'CONFIGURED',
   },
@@ -99,7 +99,7 @@ const SETUP_SECTIONS: ReadonlyArray<SetupSectionDef> = [
     stepsVi: [
       'Sao lưu bộ rules đang chạy trên production trước khi deploy.',
       'Chạy npm run test:rules trên CI có Java để kiểm chứng 13 bài Emulator.',
-      'Duyệt và deploy thủ công bản firestore.rules V6.3.1.',
+      'Duyệt và deploy thủ công bản firestore.rules V6.3.2.',
     ],
     defaultStatus: 'PENDING_OWNER',
   },

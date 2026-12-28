@@ -1,7 +1,7 @@
-# PRODUCTION READINESS — NEXO ONE ASIA V6.3.1
+# PRODUCTION READINESS — NEXO ONE ASIA V6.3.2
 
-- **Version:** `V6.3.1` (`package.json`: `6.3.1`)
-- **Baseline:** `V6.3.0` (`8186779`)
+- **Version:** `V6.3.2` (`package.json`: `6.3.2`)
+- **Baseline:** `V6.3.1`
 - **Repository:** `https://github.com/taminhnghia/NEXOONE-ASIA`
 - **Official Domain:** `https://nexoone.asia` (Vercel fallback: `https://nexoone-asia.vercel.app`)
 - **Firebase Project / Named DB:** `aqueous-zephyr-v4cnq` / `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`
@@ -9,11 +9,12 @@
 
 ---
 
-## 1. Root-Cause Fixes Shipped in V6.3.0 & V6.3.1
+## 1. Root-Cause Fixes Shipped in V6.3.0 – V6.3.2
 
 | Area | Fix | File(s) | Status |
 |---|---|---|---|
-| **V6.3.1 OIDC Firestore `PERMISSION_DENIED`** | Fixed `google-auth-library@10.9.1` Fetch `Headers` vs `google-gax@4.6.1` `{ ...authHeader }` spread bug that silently stripped `Authorization` and `x-goog-user-project`; added `plain_object_compat` wrapper, direct REST v1 cross-check, 7-stage secret-free diagnostics, and safe `_health_probe` write+readback+delete cleanup | `server/lib/firebaseOidc.ts`, `server/lib/firebaseAdmin.ts`, `server/handlers/health.ts`, `server/services/readinessService.ts`, `server/handlers/opsApi.ts`, `src/pages/admin/AdminSystemSetupPage.tsx`, `tests/firebase-oidc.test.ts` | **VERIFIED locally** (live deploy probe pending) |
+| **V6.3.2 PayOS Webhook Registration Probe** | Validated HMAC-SHA256 signature & signed fields before recognizing official sample (`orderCode=123`, `amount=3000`, `description=VQRIO123`, `accountNumber=12345678`, `currency=VND`, `code=00`); returns HTTP 200 with zero DB/financial side effects while preserving strict merchant matching for real transactions and adding sanitized `INVALID_SIGNATURE` / `MERCHANT_MISMATCH` / `INVALID_PAYLOAD` diagnostics | `server/services/paymentProviders.ts`, `server/services/paymentService.ts`, `server/handlers/paymentApi.ts`, `tests/v632-payos-webhook.test.ts` | **VERIFIED locally** (live PayOS `confirm-webhook` pending deploy) |
+| **V6.3.1 OIDC Firestore `PERMISSION_DENIED`** | Fixed `google-auth-library@10.9.1` Fetch `Headers` vs `google-gax@4.6.1` `{ ...authHeader }` spread bug that silently stripped `Authorization` and `x-goog-user-project`; added `plain_object_compat` wrapper, direct REST v1 cross-check, 7-stage secret-free diagnostics, and safe `_health_probe` write+readback+delete cleanup | `server/lib/firebaseOidc.ts`, `server/lib/firebaseAdmin.ts`, `server/handlers/health.ts`, `server/services/readinessService.ts`, `server/handlers/opsApi.ts`, `src/pages/admin/AdminSystemSetupPage.tsx`, `tests/firebase-oidc.test.ts` | **VERIFIED locally** (preserved in V6.3.2) |
 | Email/Password Auth Rules | Allowed `'password'` in `users/{uid}` `provider` enum (`['google', 'facebook', 'password']`) to match `firebase-blueprint.json` and `DRAFT_firestore.rules` | `firestore.rules`, `tests/firestore.rules.test.ts` | **CODE_VERIFIED** (deploy pending owner review) |
 | Real Profile Persistence | Removed silent `'password'` bypass/in-memory fallback in `loadOrCreateFirebaseProfile` & `updateMemberDetails`; surfaces real Firestore write errors | `src/contexts/AuthContext.tsx` | **VERIFIED** |
 | Access-Denied Privilege Escalation Gate | Strictly gated `"Chuyển vai trò phù hợp (Demo)"` behind `CLIENT_ENV.showDemoRoleSwitcher`; shows login/logout controls in `precommercial`/`commercial` | `src/layouts/PortalLayout.tsx` | **VERIFIED** |
@@ -31,7 +32,7 @@
 | TypeScript Typecheck | `npm run typecheck` | **VERIFIED (PASS)** | Exit code `0` |
 | Production Build | `npm run build` | **VERIFIED (PASS)** | Build succeeded |
 | Runtime Compatibility Smoke | `npm run smoke:runtime` | **VERIFIED (PASS)** | `jose@4.15.9 (dual CJS+ESM), firebase-admin chain OK, health isolated, api=12/12` |
-| Unit & Integration Test Suite | `npm run test:run` | **VERIFIED (PASS with 1 skipped suite)** | **`33 passed \| 1 skipped (34 files)`** · **`367 passed \| 14 skipped (381 tests)`** |
+| Unit & Integration Test Suite | `bun run test:run` | **VERIFIED (PASS with 1 skipped suite)** | **`34 passed \| 1 skipped (35 files)`** · **`372 passed \| 14 skipped (386 tests)`** |
 | Firestore Rules Emulator Suite | `npm run test:rules` | **SKIPPED (locally)** | 14 tests in `tests/firestore.rules.test.ts` skipped because Java 21 is not installed in this container. CI enforces Java 21 + `REQUIRE_FIRESTORE_EMULATOR=1`. |
 | Lockfile Clean Install | `npm ci` | **SKIPPED (locally)** | Project uses `bun.lock` and has no `package-lock.json`. |
 | Git Commit & Push | `git commit` / `git push` | **BLOCKED (in container)** | `.git` directory is absent in this container workspace. Owner must sync/commit/push to `taminhnghia/NEXOONE-ASIA`. |

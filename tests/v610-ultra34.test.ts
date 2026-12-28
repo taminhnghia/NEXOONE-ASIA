@@ -25,23 +25,23 @@ function countFiles(dir: string): number {
   }, 0);
 }
 
-describe('ULTRA PROMPT 34 — NEXO ONE ASIA V6.3.1 Commercial Acceptance', () => {
-  it('syncs V6.3.1 version, separates ESLint from typecheck, keeps api=12/12 & safety locks active', () => {
+describe('ULTRA PROMPT 34 — NEXO ONE ASIA V6.3.2 Commercial Acceptance', () => {
+  it('syncs V6.3.2 version, separates ESLint from typecheck, keeps api=12/12 & safety locks active', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as {
       version: string;
       scripts: Record<string, string>;
       devDependencies: Record<string, string>;
     };
-    expect(pkg.version).toBe('6.3.1');
+    expect(pkg.version).toBe('6.3.2');
     expect(pkg.scripts.lint).toContain('eslint');
     expect(pkg.scripts.typecheck).toBe('tsc --noEmit');
     expect(pkg.scripts['claims:dry-run']).toContain('migrate-owner-custom-claims.mjs');
     // Ensure rules-unit-testing version was never accidentally altered
     expect(pkg.devDependencies['@firebase/rules-unit-testing']).toBe('^6.0.0');
 
-    expect(CLIENT_ENV.version).toBe('V6.3.1');
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.3.1');
-    expect(getPublicRuntimeConfig().version).toBe('V6.3.1');
+    expect(CLIENT_ENV.version).toBe('V6.3.2');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V6.3.2');
+    expect(getPublicRuntimeConfig().version).toBe('V6.3.2');
     expect(getPublicRuntimeConfig().businessMode).toBe('precommercial');
     expect(countFiles(path.resolve('api'))).toBe(12);
 
@@ -49,7 +49,7 @@ describe('ULTRA PROMPT 34 — NEXO ONE ASIA V6.3.1 Commercial Acceptance', () =>
     for (const v of Object.values(flags)) expect(v).toBe(false);
 
     expect(fs.existsSync(path.resolve('eslint.config.mjs'))).toBe(true);
-    expect(fs.readFileSync(path.resolve('public/robots.txt'), 'utf8')).toContain('V6.3.1');
+    expect(fs.readFileSync(path.resolve('public/robots.txt'), 'utf8')).toContain('V6.3.2');
   });
 
   it('enforces separated Order, Payment, and Service state machines with legacy compatibility', () => {
