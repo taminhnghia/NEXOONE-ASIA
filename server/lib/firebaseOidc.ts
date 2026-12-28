@@ -23,7 +23,9 @@ export async function createOidcFirestore(
     service_account_impersonation_url:
       `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${cfg.serviceAccount}:generateAccessToken`,
     subject_token_supplier: {
-      getSubjectToken: () => getVercelOidcToken({ audience: `https://${provider}` }),
+      // Use Vercel's native team audience. GCP validates the issuer and exact
+      // production-only subject; no additional Vercel token-exchange request.
+      getSubjectToken: () => getVercelOidcToken(),
     },
   });
   if (!authClient) throw new Error('OIDC_CLIENT_NOT_CONFIGURED');

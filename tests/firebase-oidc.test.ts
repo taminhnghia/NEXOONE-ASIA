@@ -38,3 +38,16 @@ describe('Firebase keyless Production', () => {
     expect(getServerIntegrationBooleans().firebaseAdminConfigured).toBe(false);
   });
 });
+
+import { classifyDbProbeError, dbProbeDiagnostic } from '../server/handlers/health.js';
+
+describe('OIDC runtime diagnosis', () => {
+  it('reports HTTP 403 as permission denied instead of connection failed', () => {
+    expect(classifyDbProbeError({code: 403})).toBe('PERMISSION_DENIED');
+    expect(classifyDbProbeError({response: {status: 401}})).toBe('PERMISSION_DENIED');
+  });
+  it('logs only whitelisted stage and reason, not URLs or credentials', () => {
+    expect(dbProbeDiagnostic({config: {url: 'https://iamcredentials.googleapis.com/v1/private'}, response: {data: {error: {details: [{reason: 'SERVICE_DISABLED'}]}}}})).toEqual({stage:'google_impersonation', reason:'SERVICE_DISABLED'});
+    expect(dbProbeDiagnostic({config: {url: 'https://example.com/private'}, response: {data: {error: {details: [{reason: 'sensitive-text'}]}}}})).toEqual({stage:'unknown',reason:'UNCLASSIFIED'});
+  });
+});
