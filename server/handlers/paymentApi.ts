@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { getServerPaymentFeatureFlags } from '../envConfig.js';
+import { getServerAppEnv, getServerPaymentFeatureFlags } from '../envConfig.js';
 import { checkRateLimit, getClientIp, parseJsonBody } from '../httpUtils.js';
 import { requireAuth } from '../lib/auth.js';
 import { rejectSpoofedRoleClaim } from '../lib/authorization.js';
@@ -194,8 +194,18 @@ export async function handlePaymentAction(
         : typeof req.body === 'string' || Buffer.isBuffer(req.body)
           ? req.body
           : JSON.stringify(req.body ?? {});
-    const rawEnv = typeof req.query?.env === 'string' ? req.query.env.toLowerCase() : 'mock';
-    const envMode: PaymentEnvironmentMode = rawEnv === 'live' ? 'live' : rawEnv === 'sandbox' ? 'sandbox' : 'mock';
+    const rawEnv = typeof req.query?.env === 'string' ? req.query.env.trim().toLowerCase() : '';
+    const isProductionPayOs = expectedProvider.trim().toUpperCase() === 'PAYOS' && getServerAppEnv() === 'production';
+    const envMode: PaymentEnvironmentMode =
+      rawEnv === 'live'
+        ? 'live'
+        : rawEnv === 'sandbox'
+          ? 'sandbox'
+          : rawEnv === 'mock'
+            ? 'mock'
+            : isProductionPayOs
+              ? 'live'
+              : 'mock';
     const result = await processVerifiedPaymentWebhook({
       expectedProvider,
       headerProvider: typeof req.headers['x-nexo-provider'] === 'string' ? req.headers['x-nexo-provider'] : null,

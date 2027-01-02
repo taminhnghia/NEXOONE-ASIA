@@ -8,23 +8,25 @@
   - Reordered verification so HMAC-SHA256 validation (`PAYOS_CHECKSUM_KEY`, `crypto.timingSafeEqual`) and signed payload field checks run first, then the official PayOS verification sample is recognized and returns **HTTP 200** (`paid: false`, zero DB/order/payment/ledger side effects) even when `PAYOS_MERCHANT_ACCOUNT_NUMBER` holds the real merchant account.
   - Preserved strict merchant account matching, `paymentLinkId`, `amount`, `currency`, idempotency, and authorization checks for **all** real/non-probe transactions (including rejecting tampered `orderCode=123` / `amount!=3000` payloads with `MERCHANT_MISMATCH`).
   - Added sanitized structured diagnostic events (`payos_webhook_verification_probe_accepted`, `payos_webhook_rejected`) distinguishing `INVALID_SIGNATURE` (`401`), `MERCHANT_MISMATCH` (`401`/`403`), and `INVALID_PAYLOAD` (`400`) without logging secrets, signatures, or merchant account numbers.
-  - Handled `Buffer` `req.body` cleanly inside `server/handlers/paymentApi.ts`.
+  - Handled `Buffer` `req.body` cleanly inside `server/handlers/paymentApi.ts` and defaulted omitted `env` query parameter on PayOS webhooks to `'live'` in production (`getServerAppEnv() === 'production'`), so the unified URL **`https://nexoone.asia/api/ops?action=payment_webhook&provider=payos`** works without `&env=live` and without Firebase session or custom headers.
+  - Unified the Webhook URL (removed stale `&env=live` suffix) in `docs/DEPLOYMENT_GUIDE.md` and `PRODUCTION_READINESS.md` to match System Setup.
 
 ### Added
-- **V6.3.2 Regression Suite** (`tests/v632-payos-webhook.test.ts`): 5 tests covering the legitimate signed official PayOS probe in LIVE mode with HTTP 200 and zero financial side effects, forged signature rejection (`401 INVALID_SIGNATURE`), tampered probe & mismatched real merchant rejection (`401 MERCHANT_MISMATCH`), `INVALID_PAYLOAD` diagnostics (`400`), zero secret logging, `V6.3.2` version sync, `api=12/12`, `precommercial` safety locks, and preserved V6.3.1 OIDC Firestore fixes.
+- **V6.3.2 Regression Suite** (`tests/v632-payos-webhook.test.ts`): 6 tests covering the legitimate signed official PayOS probe in LIVE mode with HTTP 200 and zero financial side effects, forged signature rejection (`401 INVALID_SIGNATURE`), tampered probe & mismatched real merchant rejection (`401 MERCHANT_MISMATCH`), `INVALID_PAYLOAD` diagnostics (`400`), unified Webhook URL without `&env=live` / auth headers defaulting to `live` in production, zero secret logging, `V6.3.2` version sync, `api=12/12`, `precommercial` safety locks, and preserved V6.3.1 OIDC Firestore fixes.
 
 ### Changed
+- Pinned mid-campaign `nowMs` (`2026-06-01T00:00:00Z`) in `tests/v30-mega10.test.ts` so its 2026 campaign fixture stays deterministic past `2027-01-01`.
 - Synchronized `V6.3.2` / `6.3.2` across `package.json`, `public/robots.txt`, `src/`, `server/`, and `tests/` (37 files updated).
 - Preserved `server/lib/firebaseOidc.ts` (V6.3.1 OIDC Firestore fix), `bun.lock` (Bun 1.4.5), `api/` = **`12/12`**, `BUSINESS_MODE=precommercial`, and all 6 payment flags `false`.
 
 ### Verification (Actual Results)
 - `bun install --frozen-lockfile`: **PASS**
-- `bun audit --audit-level=high`: **PASS** (`0` high/critical vulnerabilities; `4` below high)
+- `bun audit --audit-level=high`: **PASS** (`0` high/critical vulnerabilities; `6` below high)
 - `bun run lint` (`eslint . && node scripts/lint-ts-security.mjs`): **PASS** (`176 TS/TSX files scanned, 8 rules, api=12/12`)
 - `bun run typecheck`: **PASS**
 - `bun run build`: **PASS**
 - `bun run smoke:runtime`: **PASS** (`jose@4.15.9`, `firebase-admin` chain OK, health isolated, `api=12/12`)
-- `bun run test:run`: **PASS** — **`34 passed | 1 skipped (35 files)`** · **`372 passed | 14 skipped (386 tests)`**
+- `bun run test:run`: **PASS** — **`34 passed | 1 skipped (35 files)`** · **`373 passed | 14 skipped (387 tests)`**
 - `npm run test:rules`: **SKIPPED locally** (14 Firestore Emulator tests require Java 21; runs in GitHub Actions CI)
 
 ---

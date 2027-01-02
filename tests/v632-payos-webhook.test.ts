@@ -294,4 +294,74 @@ describe('NEXO ONE ASIA V6.3.2 — PayOS Webhook Registration Probe Fix', () => 
     expect(oidcSrc).toContain('plain_object_compat');
     expect(oidcSrc).toContain('normalizeRequestHeadersForGax');
   });
+
+  it('defaults unified PayOS webhook URL (without &env=live) to live mode in production with no Firebase session or custom headers', async () => {
+    vi.stubEnv('APP_ENV', 'production');
+    vi.stubEnv('PAYOS_CLIENT_ID', 'test_client_id');
+    vi.stubEnv('PAYOS_API_KEY', 'test_api_key');
+    vi.stubEnv('PAYOS_CHECKSUM_KEY', TEST_CHECKSUM_KEY);
+    vi.stubEnv('PAYOS_MERCHANT_ACCOUNT_NUMBER', REAL_MERCHANT_ACCOUNT);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    // 1. Official PayOS registration probe WITHOUT Authorization or x-nexo-* headers and WITHOUT &env=live
+    const samplePayload = buildOfficialSamplePayload(TEST_CHECKSUM_KEY);
+    const probeReq = {
+      method: 'POST',
+      query: { action: 'payment_webhook', provider: 'payos' },
+      headers: { 'content-type': 'application/json' },
+      body: samplePayload,
+      rawBody: JSON.stringify(samplePayload),
+    } as unknown as Request;
+    const { res, state } = createMockRes();
+    const handled = await handlePaymentAction('payment_webhook', probeReq, res, 'req_v632_unified_probe');
+    expect(handled).toBe(true);
+    expect(state.statusCode).toBe(200);
+    expect(state.body).toMatchObject({
+      ok: true,
+      data: { accepted: true, verificationProbe: true, providerId: 'PAYOS' },
+    });
+
+    // 2. Non-probe transaction WITHOUT &env=live in production MUST resolve to live mode and enforce merchant match
+    const realWrongAcct = {
+      orderCode: 44556677,
+      amount: 250000,
+      description: 'NEXO LIVE CHECK',
+      accountNumber: '7777666655',
+      currency: 'VND',
+      code: '00',
+    };
+    const sig = computePayOsSignature(realWrongAcct, TEST_CHECKSUM_KEY);
+    const liveReq = {
+      method: 'POST',
+      query: { action: 'payment_webhook', provider: 'payos' },
+      headers: { 'content-type': 'application/json' },
+      body: { data: realWrongAcct, signature: sig },
+      rawBody: JSON.stringify({ data: realWrongAcct, signature: sig }),
+    } as unknown as Request;
+    const { res: res2 } = createMockRes();
+    await expect(
+      handlePaymentAction('payment_webhook', liveReq, res2, 'req_v632_unified_live_mismatch'),
+    ).rejects.toMatchObject({
+      status: 401,
+      code: 'MERCHANT_MISMATCH',
+    });
+    const warnOutput = warnSpy.mock.calls.map((c) => String(c[0])).join('\n');
+    expect(warnOutput).toContain('"environment":"live"');
+    expect(warnOutput).not.toContain(TEST_CHECKSUM_KEY);
+    expect(warnOutput).not.toContain(sig);
+
+    // 3. Verify unified webhook URL across System Setup and release docs (no stale &env=live)
+    const unifiedUrl = 'https://nexoone.asia/api/ops?action=payment_webhook&provider=payos';
+    for (const rel of [
+      'src/pages/admin/AdminSystemSetupPage.tsx',
+      'server/services/readinessService.ts',
+      'docs/DEPLOYMENT_GUIDE.md',
+      'PRODUCTION_READINESS.md',
+    ]) {
+      const text = fs.readFileSync(path.resolve(rel), 'utf8');
+      expect(text).toContain(unifiedUrl);
+      expect(text).not.toContain(`${unifiedUrl}&env=live`);
+    }
+  });
 });

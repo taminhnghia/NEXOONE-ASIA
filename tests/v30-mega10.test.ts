@@ -266,11 +266,13 @@ describe('V3.0 Affiliate Attribution & Commission Reversal (Section 09)', () => 
       }).reason
     ).toBe('CAMPAIGN_EXPIRED');
 
+    const activeNowMs = Date.parse('2026-06-01T00:00:00Z');
     expect(
       verifyReferralAttribution({
         rawCode: 'PARTNER01',
         partners: [basePartner],
         productCode: 'OTHER-SKU',
+        nowMs: activeNowMs,
       }).reason
     ).toBe('PRODUCT_NOT_ELIGIBLE');
 
@@ -279,6 +281,7 @@ describe('V3.0 Affiliate Attribution & Commission Reversal (Section 09)', () => 
         rawCode: 'PARTNER01',
         partners: [basePartner],
         actorEmail: 'partner@acme.vn',
+        nowMs: activeNowMs,
       }).reason
     ).toBe('SELF_REFERRAL_BLOCKED');
 
@@ -287,6 +290,7 @@ describe('V3.0 Affiliate Attribution & Commission Reversal (Section 09)', () => 
       partners: [basePartner],
       actorUid: 'CUST-1',
       maskInternalPartnerMetadata: true,
+      nowMs: activeNowMs,
     });
     expect(masked.valid).toBe(true);
     expect(masked.partnerId).toBeUndefined();

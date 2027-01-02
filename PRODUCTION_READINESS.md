@@ -32,7 +32,7 @@
 | TypeScript Typecheck | `npm run typecheck` | **VERIFIED (PASS)** | Exit code `0` |
 | Production Build | `npm run build` | **VERIFIED (PASS)** | Build succeeded |
 | Runtime Compatibility Smoke | `npm run smoke:runtime` | **VERIFIED (PASS)** | `jose@4.15.9 (dual CJS+ESM), firebase-admin chain OK, health isolated, api=12/12` |
-| Unit & Integration Test Suite | `bun run test:run` | **VERIFIED (PASS with 1 skipped suite)** | **`34 passed \| 1 skipped (35 files)`** · **`372 passed \| 14 skipped (386 tests)`** |
+| Unit & Integration Test Suite | `bun run test:run` | **VERIFIED (PASS with 1 skipped suite)** | **`34 passed \| 1 skipped (35 files)`** · **`373 passed \| 14 skipped (387 tests)`** |
 | Firestore Rules Emulator Suite | `npm run test:rules` | **SKIPPED (locally)** | 14 tests in `tests/firestore.rules.test.ts` skipped because Java 21 is not installed in this container. CI enforces Java 21 + `REQUIRE_FIRESTORE_EMULATOR=1`. |
 | Lockfile Clean Install | `npm ci` | **SKIPPED (locally)** | Project uses `bun.lock` and has no `package-lock.json`. |
 | Git Commit & Push | `git commit` / `git push` | **BLOCKED (in container)** | `.git` directory is absent in this container workspace. Owner must sync/commit/push to `taminhnghia/NEXOONE-ASIA`. |
@@ -68,7 +68,7 @@ These cannot be verified inside the container and **must** be completed by the o
 4. **Owner Custom Claims Migration** (**PENDING**): Run `npm run claims:dry-run -- --email=taminhnghia.com@gmail.com` first, review, then run with `--apply --confirm-production` once Firebase Admin SA JSON is configured. After verifying claim login, remove `isLegacySuperAdminEmail()` from `firestore.rules`.
 5. **PayOS Production Webhook Configuration** (**PENDING**): Configure PayOS dashboard webhook URL to:
    ```
-   https://nexoone.asia/api/ops?action=payment_webhook&provider=payos&env=live
+   https://nexoone.asia/api/ops?action=payment_webhook&provider=payos
    ```
    Verify `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, and `PAYOS_CHECKSUM_KEY` exist in Vercel Production env, and perform one owner-approved low-value live test transaction before marking PayOS `VERIFIED`.
 6. **Transactional Email (Resend)** (**PENDING**): Confirm `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET` on Vercel Production for `mail.nexoone.asia` and verify DNS (SPF/DKIM/DMARC).

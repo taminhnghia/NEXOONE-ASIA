@@ -27,7 +27,7 @@ Sao chép tên biến từ `.env.example` vào **Vercel → Project Settings →
 ## 3. Deploy Firestore Rules & PayOS Webhook
 1. Rà soát thay đổi `firestore.rules` (`data.provider in ['google', 'facebook', 'password']`), sau đó deploy vào named DB `ai-studio-nexoone-8bb0a5f8-bc10-4757-babf-f06e6b37df91`.
 2. Cấu hình URL webhook trên PayOS Dashboard:
-   `https://nexoone.asia/api/ops?action=payment_webhook&provider=payos&env=live`
+   `https://nexoone.asia/api/ops?action=payment_webhook&provider=payos`
 3. Chạy thử quyền Owner custom claims (chỉ xem trước, không ghi):
    `npm run claims:dry-run -- --email=taminhnghia.com@gmail.com`
 
